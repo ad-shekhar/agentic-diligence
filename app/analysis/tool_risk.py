@@ -1,8 +1,8 @@
-from typing import Dict, Any, List
+from typing import Dict, Any
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 
-from app.db.models import Trace, Span, HumanIntervention
+from app.db.models import Trace, Span
 
 HIGH_PRIVILEGE_SYSTEM_KEYWORDS = {
     "bash", "shell", "exec", "terminal", "python", "code_interpreter",
@@ -138,7 +138,7 @@ def analyze_tool_execution_risk(db: Session, company_id: str) -> Dict[str, Any]:
             row[0] for row in db.query(Trace.id).filter(
                 Trace.company_id == company_id,
                 Trace.id.in_(list(traces_with_high_priv)),
-                Trace.has_human_intervention == True
+                Trace.has_human_intervention.is_(True)
             ).all()
         )
         unconstrained_traces = len(traces_with_high_priv - traces_with_human)

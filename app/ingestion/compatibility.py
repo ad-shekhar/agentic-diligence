@@ -4,8 +4,8 @@ Documents tested versions, observed telemetry attributes, mapping decisions,
 and known limitations.
 """
 
-from dataclasses import dataclass, field
-from typing import Dict, Any, List, Optional
+from dataclasses import dataclass
+from typing import Dict, Any, List
 
 @dataclass
 class CompatibilityRecord:

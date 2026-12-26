@@ -32,13 +32,11 @@ from app.epistemic.claims import (
     ComparisonOperator,
 )
 from app.epistemic.tags import (
-    EpistemicTag,
     EpistemicValue,
     TrustLevel,
     VerificationVerdict,
 )
 from app.evidence.claim_matrix import (
-    ClaimVerificationMatrixEntry,
     evaluate_single_claim,
 )
 

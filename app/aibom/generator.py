@@ -1,14 +1,19 @@
+import logging
 import uuid
 from datetime import datetime, timezone
-from typing import Dict, Any, List, Optional, Tuple
-from sqlalchemy.orm import Session
-from sqlalchemy import func, case
+from typing import Any, Dict, List, Optional, Tuple
 
-from app.db.models import Company, Trace, Span, CostEvent, HumanIntervention
+from sqlalchemy import case, func
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
+
+from app.db.models import Company, Trace, Span, HumanIntervention
 from app.aibom.schema import (
     NativeAIBOM, ModelAsset, ToolAsset, VectorStoreAsset,
     ExternalAPIAsset, AgentFrameworkAsset, HumanCheckpointAsset
 )
+
+logger = logging.getLogger(__name__)
 
 def generate_native_aibom(db: Session, company_id: str) -> NativeAIBOM:
     """
@@ -30,7 +35,7 @@ def generate_native_aibom(db: Session, company_id: str) -> NativeAIBOM:
         func.sum(Span.gen_ai_completion_tokens).label("comp_tokens"),
         func.sum(Span.cost).label("total_cost")
     ).join(Trace, Span.trace_id == Trace.id)\
-     .filter(Trace.company_id == company_id, Span.gen_ai_model != None)\
+     .filter(Trace.company_id == company_id, Span.gen_ai_model.isnot(None))\
      .group_by(Span.gen_ai_system, Span.gen_ai_model).all()
      
     models_list: List[ModelAsset] = []
@@ -66,9 +71,9 @@ def generate_native_aibom(db: Session, company_id: str) -> NativeAIBOM:
         Span.tool_name,
         func.count(Span.id).label("call_count"),
         func.sum(Span.duration_ms).label("total_dur"),
-        func.sum(case((Span.is_error == True, 1), else_=0)).label("err_count")
+        func.sum(case((Span.is_error.is_(True), 1), else_=0)).label("err_count")
     ).join(Trace, Span.trace_id == Trace.id)\
-     .filter(Trace.company_id == company_id, (Span.span_kind == "tool") | (Span.tool_name != None))\
+     .filter(Trace.company_id == company_id, (Span.span_kind == "tool") | (Span.tool_name.isnot(None)))\
      .group_by(Span.tool_name).all()
      
     tools_list: List[ToolAsset] = []
@@ -115,7 +120,7 @@ def generate_native_aibom(db: Session, company_id: str) -> NativeAIBOM:
     # 3. Vector Stores & Embeddings
     vector_stores_list: List[VectorStoreAsset] = []
     rag_spans = db.query(Span).join(Trace, Span.trace_id == Trace.id)\
-        .filter(Trace.company_id == company_id, Span.attributes_json != None).all()
+        .filter(Trace.company_id == company_id, Span.attributes_json.isnot(None)).all()
         
     vdb_systems = set()
     for s in rag_spans:
@@ -148,7 +153,7 @@ def generate_native_aibom(db: Session, company_id: str) -> NativeAIBOM:
     frameworks_list: List[AgentFrameworkAsset] = []
     try:
         from app.db.models import Agent
-        framework_query = db.query(Agent.framework).filter(Agent.company_id == company_id, Agent.framework != None).distinct().all()
+        framework_query = db.query(Agent.framework).filter(Agent.company_id == company_id, Agent.framework.isnot(None)).distinct().all()
         for (fw,) in framework_query:
             if fw:
                 frameworks_list.append(AgentFrameworkAsset(
@@ -156,13 +161,13 @@ def generate_native_aibom(db: Session, company_id: str) -> NativeAIBOM:
                     confidence="High (Agent metadata)",
                     notes="Declared in agent configuration"
                 ))
-    except Exception:
-        pass
+    except SQLAlchemyError as exc:
+        logger.debug("Agent framework metadata lookup skipped due to DB error: %s", exc)
 
     if not frameworks_list and total_traces > 0:
         # Check span attributes for gen_ai.framework or agent.framework
         fw_spans = db.query(Span).join(Trace, Span.trace_id == Trace.id)\
-            .filter(Trace.company_id == company_id, Span.attributes_json != None).all()
+            .filter(Trace.company_id == company_id, Span.attributes_json.isnot(None)).all()
         fw_set = set()
         for s in fw_spans:
             if isinstance(s.attributes_json, dict):

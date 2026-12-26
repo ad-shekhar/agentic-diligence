@@ -182,7 +182,7 @@ for s_idx, scene in enumerate(scenes):
         font_badge = ImageFont.truetype("arialbd.ttf", 15)
         font_hud_title = ImageFont.truetype("arialbd.ttf", 28)
         font_hud_sub = ImageFont.truetype("arial.ttf", 20)
-    except:
+    except OSError:
         font_title = ImageFont.load_default()
         font_sub = font_title
         font_badge = font_title

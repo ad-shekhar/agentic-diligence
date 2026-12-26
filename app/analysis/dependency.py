@@ -1,4 +1,4 @@
-from typing import Dict, Any, List
+from typing import Dict, Any
 from sqlalchemy.orm import Session
 from sqlalchemy import func, case
 
@@ -74,7 +74,7 @@ def analyze_provider_dependencies(db: Session, company_id: str) -> Dict[str, Any
             
             # Check errors observed for this provider
             provider_errors = db.query(Span.error_message).join(Trace, Span.trace_id == Trace.id)\
-                .filter(Trace.company_id == company_id, Span.gen_ai_system == p["provider_name"], Span.is_error == True).all()
+                .filter(Trace.company_id == company_id, Span.gen_ai_system == p["provider_name"], Span.is_error.is_(True)).all()
             err_list = list(set(e[0] for e in provider_errors if e[0]))
             
             potential_spofs.append({
@@ -93,9 +93,9 @@ def analyze_provider_dependencies(db: Session, company_id: str) -> Dict[str, Any
     tool_counts = db.query(
         Span.tool_name,
         func.count(func.distinct(Span.trace_id)),
-        func.sum(case((Span.is_error == True, 1), else_=0))
+        func.sum(case((Span.is_error.is_(True), 1), else_=0))
     ).join(Trace, Span.trace_id == Trace.id)\
-     .filter(Trace.company_id == company_id, Span.tool_name != None)\
+     .filter(Trace.company_id == company_id, Span.tool_name.isnot(None))\
      .group_by(Span.tool_name).all()
      
     has_fallback_tool = any("fallback" in (t[0] or "").lower() for t in tool_counts)
@@ -106,7 +106,7 @@ def analyze_provider_dependencies(db: Session, company_id: str) -> Dict[str, Any
         share_traces = round((trace_cnt / float(total_traces)) * 100.0, 2) if total_traces > 0 else 0.0
         if share_traces >= 70.0:
             err_spans = db.query(Span.error_message).join(Trace, Span.trace_id == Trace.id)\
-                .filter(Trace.company_id == company_id, Span.tool_name == t_name, Span.is_error == True).all()
+                .filter(Trace.company_id == company_id, Span.tool_name == t_name, Span.is_error.is_(True)).all()
             t_errs = list(set(e[0] for e in err_spans if e[0]))
             
             potential_spofs.append({

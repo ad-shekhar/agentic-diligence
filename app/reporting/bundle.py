@@ -1,9 +1,8 @@
 import os
-import io
 import json
 import zipfile
 import hashlib
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, Optional
 
 def compute_sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()

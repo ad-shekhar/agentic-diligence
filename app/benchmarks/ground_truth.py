@@ -6,17 +6,14 @@ to validate epistemic tagging, bounds calculation, and claim verification.
 
 import random
 from dataclasses import dataclass, field
-from datetime import datetime, timezone, timedelta
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, List
 from enum import Enum
 
 from app.epistemic.tags import (
-    EpistemicTag, TrustLevel, VerificationVerdict,
-    ConfidenceBounds, EpistemicValue, compute_autonomy_bounds
+    TrustLevel, compute_autonomy_bounds
 )
 from app.epistemic.claims import (
-    ClaimSchema, ClaimDimension, ComparisonOperator,
-    verify_claim_against_evidence, ClaimVerificationResult
+    ClaimSchema, ClaimDimension, ComparisonOperator
 )
 
 class BenchmarkType(str, Enum):

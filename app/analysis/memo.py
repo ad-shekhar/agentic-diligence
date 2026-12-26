@@ -2,7 +2,6 @@ from typing import Dict, Any, List
 from sqlalchemy.orm import Session
 
 from app.analysis.intervention import analyze_human_intervention
-from app.analysis.economics import analyze_unit_economics
 from app.analysis.evaluation import analyze_evaluation_overhead
 from app.analysis.dependency import analyze_provider_dependencies
 from app.analysis.cascade import analyze_failure_cascades
@@ -21,7 +20,6 @@ def generate_investment_committee_memo(db: Session, company_id: str) -> Dict[str
     company_name = company.name if company else "Target AI Target"
     
     interv = analyze_human_intervention(db, company_id)
-    econ = analyze_unit_economics(db, company_id)
     eval_res = analyze_evaluation_overhead(db, company_id)
     dep = analyze_provider_dependencies(db, company_id)
     casc = analyze_failure_cascades(db, company_id)

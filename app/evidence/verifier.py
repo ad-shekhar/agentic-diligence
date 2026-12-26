@@ -1,4 +1,4 @@
-from typing import Dict, Any, Tuple
+from typing import Tuple
 from app.db.models import VerificationStatus, ConfidenceLevel
 
 def verify_autonomy_claim(claimed_text: str, target_pct: float, observed_pct: float, sample_size: int) -> Tuple[VerificationStatus, str, ConfidenceLevel]:

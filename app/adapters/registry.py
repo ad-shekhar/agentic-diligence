@@ -9,18 +9,19 @@ and non-destructive conflict and duplicate tracking.
 
 import hashlib
 import json
+import logging
 import threading
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from enum import Enum
 from typing import Any, Dict, List, Optional, Set, Tuple, Union
 
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.adapters.base import (
     BaseEvidenceAdapter,
     ProvenanceEnvelope,
-    AdapterCapability,
 )
 from app.adapters.otlp import OtlpEvidenceAdapter
 from app.adapters.mcp import McpEvidenceAdapter
@@ -30,6 +31,8 @@ from app.ingestion.otlp_handler import IngestionError
 from app.ingestion.schema import NormalizedSpan
 from app.db.models import PayloadProvenance, DurableEvidenceRecord
 from app.db.session import SessionLocal
+
+logger = logging.getLogger(__name__)
 
 
 class SourceType(str, Enum):
@@ -301,8 +304,8 @@ class UnifiedEvidenceRegistry:
                         if existing:
                             is_dup = True
                             self._seen_spans[span_key] = existing[0]
-                    except Exception:
-                        pass
+                    except SQLAlchemyError as exc:
+                        logger.warning("Failed DB duplicate check for span %s: %s", span_key, exc)
 
                 status = EvidenceStatus.VALID
 
@@ -313,7 +316,8 @@ class UnifiedEvidenceRegistry:
                     if db is not None:
                         try:
                             exists_in_db = db.query(DurableEvidenceRecord.evidence_id).filter_by(evidence_id=ev_id).first() is not None
-                        except Exception:
+                        except SQLAlchemyError as exc:
+                            logger.warning("Failed DB duplicate check for evidence %s: %s", ev_id, exc)
                             exists_in_db = False
                     if ev_id in self._records_by_id or exists_in_db:
                         ev_id = f"{ev_id}#dup-{duplicates_count}"
@@ -456,8 +460,8 @@ class UnifiedEvidenceRegistry:
                                 self._records_by_trace.setdefault(rec.trace_id, []).append(rec.evidence_id)
                                 span_key = (rec.company_id, rec.source_type.value, rec.trace_id, rec.span_id)
                                 self._seen_spans[span_key] = rec.evidence_id
-                    except Exception:
-                        pass
+                    except SQLAlchemyError as exc:
+                        logger.warning("Failed hydrating durable evidence records from DB: %s", exc)
                     finally:
                         if owns_session:
                             target_db.close()
@@ -506,7 +510,8 @@ class UnifiedEvidenceRegistry:
                 try:
                     target_db = SessionLocal()
                     owns_session = True
-                except Exception:
+                except SQLAlchemyError as exc:
+                    logger.warning("Failed opening DB session for provenance lookup: %s", exc)
                     target_db = None
 
             if target_db is not None:
@@ -528,8 +533,8 @@ class UnifiedEvidenceRegistry:
                             hydrated_envs.append(env)
                             self._envelopes_by_company.setdefault(cid, []).append(env)
                     return hydrated_envs
-                except Exception:
-                    pass
+                except (SQLAlchemyError, ValueError, KeyError) as exc:
+                    logger.warning("Failed hydrating provenance envelopes from DB: %s", exc)
                 finally:
                     if owns_session:
                         target_db.close()

@@ -1,0 +1,151 @@
+"""Assessment Orchestration, Findings, Benchmark Scenarios, and Comparison routes."""
+
+from typing import Any, Dict, List, Optional
+
+from fastapi import APIRouter, Body, Depends, HTTPException, Query
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
+
+from app.analysis.comparison import compare_diligence_targets
+from app.api.v1.shared import resolve_company_id
+from app.assessment.orchestrator import (
+    AssessmentOrchestrator,
+    get_assessment_details,
+    list_project_assessments,
+    list_project_findings,
+)
+from app.db.session import get_db
+from app.ingestion.synthetic import generate_synthetic_scenario
+from app.reporting.builder import build_due_diligence_report
+
+router = APIRouter(tags=["assessments"])
+
+
+class AssessmentRunRequest(BaseModel):
+    selected_engines: Optional[List[str]] = None
+    trigger_type: Optional[str] = "MANUAL"
+    config: Optional[Dict[str, Any]] = None
+
+
+@router.post("/projects/{project_id}/assessments")
+def run_project_assessment_route(
+    project_id: str,
+    payload: Optional[AssessmentRunRequest] = Body(None),
+    db: Session = Depends(get_db),
+):
+    """
+    Executes a comprehensive diligence assessment run across analytical engines.
+    Isolates engine failures, extracts structured findings, and records execution audit trail.
+    """
+    selected_engines = payload.selected_engines if payload else None
+    trigger_type = payload.trigger_type if payload and payload.trigger_type else "MANUAL"
+    config = payload.config if payload else None
+    try:
+        assessment = AssessmentOrchestrator.execute_assessment(
+            db=db,
+            project_identifier=project_id,
+            selected_engines=selected_engines,
+            trigger_type=trigger_type,
+            config=config,
+        )
+        return get_assessment_details(db, assessment.id)
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/projects/{project_id}/assessments")
+def list_project_assessments_route(project_id: str, db: Session = Depends(get_db)):
+    """Lists historical assessment execution runs for a project."""
+    return list_project_assessments(db, project_id)
+
+
+@router.get("/assessments/{assessment_id}")
+def get_assessment_details_route(assessment_id: str, db: Session = Depends(get_db)):
+    """Retrieves full details for a specific assessment run, including engine executions and findings."""
+    details = get_assessment_details(db, assessment_id)
+    if not details:
+        raise HTTPException(status_code=404, detail=f"Assessment '{assessment_id}' not found.")
+    return details
+
+
+@router.get("/projects/{project_id}/findings")
+def list_project_findings_route(
+    project_id: str,
+    severity: Optional[str] = Query(None),
+    engine_key: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    """Lists findings across assessments for a project with optional severity and engine filters."""
+    return list_project_findings(db, project_id, severity=severity, engine_key=engine_key)
+
+
+@router.get("/scenarios/{scenario_name}/run")
+def run_benchmark_scenario(
+    scenario_name: str = "scenario_a",
+    sample_size: int = 500,
+    db: Session = Depends(get_db),
+):
+    """Runs benchmark scenario and generates standardized diligence package immediately."""
+    try:
+        synth_res = generate_synthetic_scenario(
+            db, scenario_name=scenario_name.lower(), sample_size=sample_size, seed=42
+        )
+        company_id = synth_res["company_id"]
+        return build_due_diligence_report(db, company_id)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/comparison")
+def compare_companies_endpoint(
+    company_a_id: Optional[str] = Query(None),
+    company_b_id: Optional[str] = Query(None),
+    target_a: Optional[str] = Query(None),
+    target_b: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    """Generates side-by-side comparative technical diligence matrix between two targets."""
+    try:
+        id_a = company_a_id or target_a
+        id_b = company_b_id or target_b
+        if not id_a or not id_b:
+            raise HTTPException(
+                status_code=400,
+                detail="Both targets are required for comparison (e.g. target_a and target_b or company_a_id and company_b_id).",
+            )
+        resolved_a = resolve_company_id(db, id_a)
+        resolved_b = resolve_company_id(db, id_b)
+        return compare_diligence_targets(db, resolved_a, resolved_b)
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/comparison/scenarios")
+def compare_scenarios_endpoint(
+    payload: Dict[str, Any] = Body(...), db: Session = Depends(get_db)
+):
+    """
+    Runs two synthetic benchmark scenarios and compares them side-by-side.
+    E.g. payload: {"scenario_a": "scenario_a", "scenario_b": "scenario_c", "sample_size": 300}
+    """
+    try:
+        sc_a = payload.get("scenario_a", "scenario_a").lower()
+        sc_b = payload.get("scenario_b", "scenario_c").lower()
+        sample_size = payload.get("sample_size", 300)
+
+        target_a_res = generate_synthetic_scenario(
+            db, scenario_name=sc_a, sample_size=sample_size, seed=42
+        )
+        target_b_res = generate_synthetic_scenario(
+            db, scenario_name=sc_b, sample_size=sample_size, seed=99
+        )
+
+        return compare_diligence_targets(
+            db, target_a_res["company_id"], target_b_res["company_id"]
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))

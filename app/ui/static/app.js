@@ -448,43 +448,7 @@ function renderManifest(manifest) {
   };
 }
 
-// Setup Download Links
-function setupDownloadLinks(data) {
-  const companySlug = data.company?.name.toLowerCase().replace(/\s+/g, '_').replace(/[()]/g, '') || "target";
-
-  const setDl = (elemId, filename, mime, content) => {
-    const el = document.getElementById(elemId);
-    if (!el) return;
-    const blob = new Blob([content], { type: mime });
-    el.href = URL.createObjectURL(blob);
-    el.download = filename;
-  };
-
-  setDl("dl-json", `diligence_package_${companySlug}.json`, "application/json", JSON.stringify(data, null, 2));
-  setDl("dl-aibom-native", `aibom_native_${companySlug}.json`, "application/json", JSON.stringify(data.aibom || {}, null, 2));
-  setDl("dl-manifest", `audit_manifest_${companySlug}.json`, "application/json", JSON.stringify(data.audit_manifest || {}, null, 2));
-
-  // CycloneDX export
-  const btnExportCDX = document.getElementById("btn-export-cyclonedx");
-  if (btnExportCDX) {
-    btnExportCDX.onclick = async () => {
-      if (!currentCompanyId) return;
-      const res = await fetch(`/api/v1/companies/${currentCompanyId}/aibom/cyclonedx`);
-      const cdx = await res.json();
-      const blob = new Blob([JSON.stringify(cdx, null, 2)], { type: "application/json" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = `aibom_cyclonedx_${companySlug}.json`;
-      a.click();
-    };
-  }
-
-  // PDF direct link
-  const pdfLink = document.getElementById("dl-pdf");
-  if (pdfLink && currentCompanyId) {
-    pdfLink.href = `/api/v1/companies/${currentCompanyId}/pdf`;
-  }
-}
+// Upload Modal & Demo Tour Helpers follow below
 
 // Setup Upload Modal
 function setupUploadModal() {
@@ -604,10 +568,10 @@ function escapeHtml(text) {
 function setupDownloadLinks(data) {
   const compId = data.company?.id;
   if (!compId) return;
-  
+
   const dlPdf = document.getElementById("dl-pdf");
   if (dlPdf) dlPdf.href = `/api/v1/companies/${compId}/pdf`;
-  
+
   const dlBundle = document.getElementById("dl-bundle");
   if (dlBundle) dlBundle.href = `/api/v1/companies/${compId}/bundle`;
 
@@ -616,15 +580,32 @@ function setupDownloadLinks(data) {
 
   const dlJson = document.getElementById("dl-json");
   if (dlJson) dlJson.href = `/api/v1/companies/${compId}/package`;
-  
+
   const dlAibomNative = document.getElementById("dl-aibom-native");
   if (dlAibomNative) dlAibomNative.href = `/api/v1/companies/${compId}/aibom`;
-  
+
   const dlCyclonedx = document.getElementById("dl-cyclonedx");
   if (dlCyclonedx) dlCyclonedx.href = `/api/v1/companies/${compId}/aibom/cyclonedx`;
-  
+
   const dlManifest = document.getElementById("dl-manifest");
   if (dlManifest) dlManifest.href = `/api/v1/companies/${compId}/manifest`;
+
+  const btnExportCDX = document.getElementById("btn-export-cyclonedx");
+  if (btnExportCDX) {
+    const companySlug =
+      data.company?.name?.toLowerCase().replace(/\s+/g, "_").replace(/[()]/g, "") || "target";
+    btnExportCDX.onclick = async () => {
+      const targetId = currentCompanyId || compId;
+      const res = await fetch(`/api/v1/companies/${targetId}/aibom/cyclonedx`);
+      if (!res.ok) return;
+      const cdx = await res.json();
+      const blob = new Blob([JSON.stringify(cdx, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `aibom_cyclonedx_${companySlug}.json`;
+      a.click();
+    };
+  }
 }
 
 // 6. Tool Risk & Privilege Audit

@@ -1,8 +1,7 @@
-from typing import Dict, Any, List
+from typing import Dict, Any
 from sqlalchemy.orm import Session
-from sqlalchemy import func
 
-from app.db.models import Trace, Span, CostEvent
+from app.db.models import Trace
 
 def analyze_failure_cascades(db: Session, company_id: str) -> Dict[str, Any]:
     """

@@ -5,21 +5,18 @@ Coordinates trace loading, task segmentation, metric computation,
 Claim Verification Matrix evaluation, and bundle artifact compilation.
 """
 
+import logging
 import os
-import json
-from datetime import datetime, timezone
-from typing import Dict, Any, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 from sqlalchemy.orm import Session
-from sqlalchemy import func
 
-from app.db.models import Company, Trace, Span, Claim, PayloadProvenance
-from app.epistemic.tags import EpistemicTag, TrustLevel, VerificationVerdict, ConfidenceBounds, EpistemicValue
+from app.db.models import Company, Trace, Claim, PayloadProvenance
+from app.epistemic.tags import EpistemicTag, TrustLevel, ConfidenceBounds, EpistemicValue
 from app.epistemic.claims import ClaimDimension, ComparisonOperator, ClaimSchema
 from app.analysis.task_segmentation import segment_trace, TraceSegmentationResult
 from app.analysis.metrics_engine import compute_diligence_metrics, NormalizedSpan as SchemaSpan, DiligenceMetrics
 from app.evidence.claim_matrix import (
-    ClaimVerificationMatrix, ClaimVerificationMatrixEntry,
-    EvidenceReference, generate_claim_verification_matrix
+    ClaimVerificationMatrix, EvidenceReference, generate_claim_verification_matrix
 )
 from app.reporting.canonical_report import (
     build_canonical_diligence_report, render_markdown_diligence_report
@@ -27,9 +24,11 @@ from app.reporting.canonical_report import (
 from app.reporting.manifest import (
     ArtifactEntry, ArtifactType, SerializationMethod,
     build_evidence_manifest, canonicalize_json, compute_canonical_sha256,
-    compute_sha256_bytes, compute_sha256_file
+    compute_sha256_file
 )
 from app.aibom.generator import generate_native_aibom, export_cyclonedx_aibom
+
+logger = logging.getLogger(__name__)
 
 
 def assemble_company_evidence(
@@ -158,8 +157,8 @@ def _parse_claim_target_value(val_str: Any, dimension: ClaimDimension) -> float:
     if m:
         try:
             return float(m.group(0))
-        except ValueError:
-            pass
+        except ValueError as exc:
+            logger.warning("Failed parsing numeric claim target %r (%s); using dimension default", val_str, exc)
     if dimension == ClaimDimension.PROVIDER_SPREAD:
         return 3500.0
     return 0.0
@@ -420,7 +419,7 @@ def generate_project_report(
     """
     Compiles an immutable due diligence package snapshot and persists Report record in DB.
     """
-    from app.db.models import Project, Report, Assessment
+    from app.db.models import Report
     from app.projects.service import get_project_by_id_or_company, log_project_activity
     from app.reporting.builder import build_due_diligence_report
 
@@ -478,7 +477,7 @@ def generate_project_report(
 
 def list_project_reports(db: Session, project_identifier: str) -> List[Dict[str, Any]]:
     """Retrieves all generated report snapshots for a project."""
-    from app.db.models import Project, Report
+    from app.db.models import Report
     from app.projects.service import get_project_by_id_or_company
     from sqlalchemy import desc
 

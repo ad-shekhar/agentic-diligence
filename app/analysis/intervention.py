@@ -1,8 +1,8 @@
-from typing import Dict, Any, List
+from typing import Dict, Any
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 
-from app.db.models import Trace, Span, HumanIntervention, InterventionDetectionMethod
+from app.db.models import Trace, HumanIntervention, InterventionDetectionMethod
 
 def analyze_human_intervention(db: Session, company_id: str) -> Dict[str, Any]:
     """
@@ -29,7 +29,7 @@ def analyze_human_intervention(db: Session, company_id: str) -> Dict[str, Any]:
         
     human_traces = db.query(func.count(Trace.id)).filter(
         Trace.company_id == company_id,
-        Trace.has_human_intervention == True
+        Trace.has_human_intervention.is_(True)
     ).scalar() or 0
     
     # Distinguish Explicit vs Inferred

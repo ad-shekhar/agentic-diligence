@@ -14,17 +14,14 @@ Maintains strict epistemic boundaries:
 
 from __future__ import annotations
 
-import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional, Sequence, Set, Tuple, Union
+from typing import Any, Dict, List, Optional, Sequence, Union
 
 from sqlalchemy.orm import Session
 
 from app.adapters.base import ProvenanceEnvelope
 from app.adapters.registry import (
-    EvidenceRecord,
-    EvidenceStatus,
     IngestionReceipt,
     SourceType,
     UnifiedEvidenceRegistry,
@@ -33,7 +30,6 @@ from app.adapters.registry import (
 from app.adapters.correlation import (
     AnomalyType,
     CorrelationAnomaly,
-    CorrelatedTrace,
     EvidenceCorrelationEngine,
     default_correlation_engine,
 )
@@ -45,10 +41,8 @@ from app.analysis.task_segmentation import (
 from app.epistemic.claims import (
     ClaimDimension,
     ClaimSchema,
-    ComparisonOperator,
 )
 from app.epistemic.tags import (
-    ConfidenceBounds,
     EpistemicTag,
     EpistemicValue,
     TrustLevel,

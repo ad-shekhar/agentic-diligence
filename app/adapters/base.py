@@ -11,13 +11,16 @@ docs/phase-5/evidence-adapter-architecture.md:
 import abc
 import hashlib
 import json
+import logging
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
 from typing import Any, Dict, List, Optional, Tuple
 
 from app.ingestion.schema import NormalizedSpan
-from app.epistemic.tags import TrustLevel, EpistemicTag
+from app.epistemic.tags import TrustLevel
+
+logger = logging.getLogger(__name__)
 
 
 class AdapterCapability(str, Enum):
@@ -122,7 +125,7 @@ class ProvenanceEnvelope:
                 try:
                     caps.append(AdapterCapability(c))
                 except ValueError:
-                    pass
+                    logger.debug("Ignoring unknown adapter capability value: %r", c)
 
         return cls(
             adapter_id=d.get("adapter_id", ""),

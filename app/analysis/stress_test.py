@@ -1,9 +1,8 @@
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any
 from sqlalchemy.orm import Session
 
 from app.analysis.economics import analyze_unit_economics
 from app.analysis.intervention import analyze_human_intervention
-from app.analysis.cascade import analyze_failure_cascades
 
 def simulate_stress_test_economics(
     db: Session,
@@ -20,7 +19,6 @@ def simulate_stress_test_economics(
     """
     econ = analyze_unit_economics(db, company_id)
     interv = analyze_human_intervention(db, company_id)
-    casc = analyze_failure_cascades(db, company_id)
     
     # 1. Base telemetry parameters
     base_llm_cost_per_task = econ.get("telemetry_attributable_cost_per_task_usd", 0.0)

@@ -34,9 +34,8 @@ from app.epistemic.tags import (
     EpistemicTag,
     EpistemicValue,
     TrustLevel,
-    compute_autonomy_bounds,
 )
-from app.ingestion.schema import NormalizedSpan, NormalizedTrace
+from app.ingestion.schema import NormalizedSpan
 from app.analysis.task_segmentation import (
     SegmentedTask,
     TaskOutcome,
@@ -352,15 +351,7 @@ def _task_is_completed(task: SegmentedTask, all_spans: Sequence[NormalizedSpan])
     if not span_set:
         # UNKNOWN gap tasks have no span_ids — never mark as completed
         return False
-    matched_any = False
-    for s in all_spans:
-        if s.span_id in span_set:
-            matched_any = True
-            if s.status_code == "OK":
-                return True
-    # If we found matching spans but none were OK, task is not completed
-    # If we found no matching spans at all, we cannot assert completion
-    return False
+    return any(s.status_code == "OK" for s in all_spans if s.span_id in span_set)
 
 
 def _compute_token_efficiency(

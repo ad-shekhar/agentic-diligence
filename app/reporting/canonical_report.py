@@ -6,14 +6,11 @@ from the Claim Verification Matrix, deterministic metrics, and evidence bundles.
 Conforms strictly to docs/phase-4/data-contracts.md (v1.0 schema).
 """
 
-from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
-from typing import Dict, Any, List, Optional, Tuple
-import json
+from typing import Dict, Any, List, Optional
 
-from app.evidence.claim_matrix import ClaimVerificationMatrix, ClaimVerificationMatrixEntry
-from app.reporting.manifest import canonicalize_json, compute_canonical_sha256
+from app.evidence.claim_matrix import ClaimVerificationMatrix
 
 
 class DiligenceVerdict(str, Enum):
@@ -52,7 +49,6 @@ def build_canonical_diligence_report(
     # Analyze claims to derive executive verdict and headline findings
     entries = claim_matrix.entries
     verified_count = sum(1 for e in entries if e.verification_verdict.value == "VERIFIED")
-    partially_count = sum(1 for e in entries if e.verification_verdict.value == "PARTIALLY_VERIFIED")
     contradicted_count = sum(1 for e in entries if e.verification_verdict.value == "CONTRADICTED")
     insufficient_count = sum(1 for e in entries if e.verification_verdict.value == "INSUFFICIENT_EVIDENCE")
 

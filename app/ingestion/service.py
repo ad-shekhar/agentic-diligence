@@ -9,13 +9,12 @@ import hashlib
 import json
 import os
 import re
-from datetime import datetime, timezone
 from typing import Dict, Any, List, Optional
 from sqlalchemy.orm import Session
 from sqlalchemy import desc
 
-from app.db.models import Project, Company, IngestionJob, PayloadProvenance, Trace, Span
-from app.ingestion.otlp_handler import process_otlp_http_bytes, IngestionError
+from app.db.models import IngestionJob, PayloadProvenance
+from app.ingestion.otlp_handler import process_otlp_http_bytes
 from app.projects.service import log_project_activity, get_project_by_id_or_company
 
 MAX_FILE_SIZE_BYTES = 25 * 1024 * 1024  # 25 MB max batch upload

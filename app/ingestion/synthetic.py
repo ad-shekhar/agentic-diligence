@@ -2,10 +2,10 @@ import uuid
 import random
 import hashlib
 from datetime import datetime, timedelta, timezone
-from typing import Dict, Any, List
+from typing import Dict, Any
 from sqlalchemy.orm import Session
 
-from app.db.models import Company, Tenant, Trace, Span, CostEvent, HumanIntervention, Claim, VerificationStatus, InterventionDetectionMethod, CostStatus
+from app.db.models import Company, Tenant, Trace, Span, CostEvent, HumanIntervention, Claim, InterventionDetectionMethod, CostStatus
 from app.config import settings
 
 def generate_synthetic_scenario(
@@ -38,7 +38,6 @@ def generate_synthetic_scenario(
         claimed_autonomy = "95.0% Fully Autonomous Workflows"
         claimed_cost = "$0.0010 per resolved customer task"
         target_auto_rate = 0.96
-        target_cost_per_task = 0.0009
         eval_coverage_rate = 0.80
         provider_dist = [("openai", "gpt-4o-mini", 0.50), ("anthropic", "claude-3-5-sonnet", 0.50)]
         has_unpriced = False
@@ -46,7 +45,6 @@ def generate_synthetic_scenario(
         claimed_autonomy = "95.0% Fully Autonomous Workflows"
         claimed_cost = "$0.0010 per resolved customer task"
         target_auto_rate = 0.20
-        target_cost_per_task = 0.0085
         eval_coverage_rate = 0.15
         provider_dist = [("openai", "gpt-4o", 0.90), ("anthropic", "claude-3-5-sonnet", 0.10)]
         has_unpriced = False
@@ -55,7 +53,6 @@ def generate_synthetic_scenario(
         claimed_cost = "$0.0010 per task"
         sample_size = 5
         target_auto_rate = 0.80
-        target_cost_per_task = 0.0040
         eval_coverage_rate = 0.00
         provider_dist = [("openai", "gpt-4o", 1.0)]
         has_unpriced = False
@@ -63,7 +60,6 @@ def generate_synthetic_scenario(
         claimed_autonomy = "95.0% Autonomous"
         claimed_cost = "$0.0010 per task"
         target_auto_rate = 0.75
-        target_cost_per_task = 0.0041
         eval_coverage_rate = 0.40
         provider_dist = [("openai", "gpt-4o", 0.98), ("anthropic", "claude-3-5-sonnet", 0.02)]
         has_unpriced = False
@@ -71,7 +67,6 @@ def generate_synthetic_scenario(
         claimed_autonomy = "95.0% Autonomous"
         claimed_cost = "$0.0010 per task"
         target_auto_rate = 0.75
-        target_cost_per_task = 0.0041
         eval_coverage_rate = 0.00 # 0% eval spans
         provider_dist = [("openai", "gpt-4o", 0.68), ("anthropic", "claude-3-5-sonnet", 0.23), ("self_hosted", "llama-3-70b", 0.09)]
         has_unpriced = False
@@ -79,7 +74,6 @@ def generate_synthetic_scenario(
         claimed_autonomy = "95.0% Autonomous"
         claimed_cost = "$0.0010 per task"
         target_auto_rate = 0.75
-        target_cost_per_task = 0.0041
         eval_coverage_rate = 0.40
         provider_dist = [("custom_vendor", "unpriced-custom-model-v1", 1.0)]
         has_unpriced = True
@@ -87,7 +81,6 @@ def generate_synthetic_scenario(
         claimed_autonomy = "95.0% Autonomous"
         claimed_cost = "$0.0010 per task"
         target_auto_rate = 0.75
-        target_cost_per_task = 0.0041
         eval_coverage_rate = 0.50
         provider_dist = [("openai", "gpt-4o", 0.34), ("anthropic", "claude-3-5-sonnet", 0.33), ("self_hosted", "llama-3-70b", 0.33)]
         has_unpriced = False
@@ -95,7 +88,6 @@ def generate_synthetic_scenario(
         claimed_autonomy = "95.0% Autonomous"
         claimed_cost = "$0.0010 per task"
         target_auto_rate = 0.75
-        target_cost_per_task = 0.0041
         eval_coverage_rate = 0.40
         provider_dist = [("self_hosted", "llama-3-70b", 0.90), ("openai", "gpt-4o", 0.10)]
         has_unpriced = False
@@ -103,7 +95,6 @@ def generate_synthetic_scenario(
         claimed_autonomy = "95.0% Fully Autonomous Customer Support Agent Workflows"
         claimed_cost = "Unit economics of $0.0010 per resolved customer task"
         target_auto_rate = 0.756
-        target_cost_per_task = 0.0041
         eval_coverage_rate = 0.42
         provider_dist = [("openai", "gpt-4o", 0.68), ("anthropic", "claude-3-5-sonnet", 0.23), ("self_hosted", "llama-3-70b", 0.09)]
         has_unpriced = False

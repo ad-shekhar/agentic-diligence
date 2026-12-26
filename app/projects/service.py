@@ -10,7 +10,7 @@ from typing import Dict, Any, List, Optional
 from sqlalchemy.orm import Session
 from sqlalchemy import or_, desc
 
-from app.db.models import Project, ProjectActivity, Company, Tenant, Trace, Assessment, Report
+from app.db.models import Project, ProjectActivity, Company, Tenant, Trace, Assessment
 
 
 def get_default_tenant(db: Session) -> Tenant:
@@ -123,7 +123,7 @@ def list_projects(
     orphan_companies = (
         db.query(Company)
         .outerjoin(Project, Company.id == Project.company_id)
-        .filter(Project.id == None)
+        .filter(Project.id.is_(None))
         .all()
     )
     if orphan_companies:

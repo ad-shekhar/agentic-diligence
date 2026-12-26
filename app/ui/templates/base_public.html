@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Agentic Diligence | Enterprise AI Agent Due Diligence Platform{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/design-system.css">
+  {% block head_extra %}{% endblock %}
+</head>
+<body class="public-page">
+
+  <!-- Public Sticky Navigation -->
+  <header class="public-nav">
+    <a href="/" class="public-nav-brand">
+      <div class="brand-icon" aria-hidden="true">⬡</div>
+      <span>AGENTIC DILIGENCE</span>
+    </a>
+    <nav aria-label="Primary navigation">
+      <ul class="public-nav-links">
+        <li><a href="/product" class="{% if active_page == 'product' %}active{% endif %}">Product</a></li>
+        <li><a href="/capabilities" class="{% if active_page == 'capabilities' %}active{% endif %}">Capabilities</a></li>
+        <li><a href="/how-it-works" class="{% if active_page == 'how_it_works' %}active{% endif %}">How It Works</a></li>
+        <li><a href="/trust" class="{% if active_page == 'trust' %}active{% endif %}">Trust & Security</a></li>
+        <li><a href="/docs" class="{% if active_page == 'docs' %}active{% endif %}">Documentation</a></li>
+      </ul>
+    </nav>
+    <div style="display: flex; align-items: center; gap: var(--space-3);">
+      <a href="/app" class="btn btn-secondary btn-sm">Enter Workspace</a>
+      {% block nav_cta %}
+      <a href="/get-started" class="btn btn-primary btn-sm">Get Started →</a>
+      {% endblock %}
+    </div>
+  </header>
+
+  {% block main_wrapper %}
+  <main class="{% block main_class %}public-container{% endblock %}" {% block main_attrs %}{% endblock %}>
+    {% block content %}{% endblock %}
+  </main>
+  {% endblock %}
+
+  <!-- Enterprise Public Footer -->
+  {% block footer %}
+  <footer class="public-footer">
+    <div class="footer-grid">
+      <div class="footer-col">
+        <div class="public-nav-brand" style="margin-bottom: var(--space-3);">
+          <div class="brand-icon" aria-hidden="true">⬡</div>
+          <span>AGENTIC DILIGENCE</span>
+        </div>
+        <p style="font-size: 0.85rem; max-width: 320px;">
+          The verifiable technical due diligence platform for autonomous AI agent runtimes, operational economics, and software supply chain integrity.
+        </p>
+      </div>
+      <div class="footer-col">
+        <h4>Product</h4>
+        <ul>
+          <li><a href="/product">Platform Tour</a></li>
+          <li><a href="/capabilities">Analytical Engines</a></li>
+          <li><a href="/how-it-works">Methodology</a></li>
+          <li><a href="/trust">Trust & Security</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4>Workspace</h4>
+        <ul>
+          <li><a href="/app">Overview</a></li>
+          <li><a href="/app/projects">Evaluations Catalog</a></li>
+          <li><a href="/app/integrations">OTel / MCP Ingestion</a></li>
+          <li><a href="/get-started">New Evaluation Wizard</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4>Resources</h4>
+        <ul>
+          <li><a href="/docs">Documentation Hub</a></li>
+          <li><a href="/api/docs" target="_blank" rel="noopener">OpenAPI Swagger UI</a></li>
+          <li><a href="/v1/compatibility">Integration Matrix</a></li>
+          <li><a href="https://cyclonedx.org" target="_blank" rel="noopener">CycloneDX Standard</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© 2026 Agentic Diligence (AGD). OpenTelemetry GenAI Semantic Conventions v1.28.0 Compliant.</span>
+      <span>Evidence-First AI Technical Diligence</span>
+    </div>
+  </footer>
+  {% endblock %}
+
+  {% block scripts %}{% endblock %}
+</body>
+</html>

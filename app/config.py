@@ -1,4 +1,5 @@
 import os
+from typing import Optional
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -9,6 +10,10 @@ class Settings(BaseSettings):
     
     # Database
     DATABASE_URL: str = os.getenv("DATABASE_URL", "sqlite:///./agentic_diligence.db")
+    
+    # External Optional Demo Media URLs (keeps repo binary-free)
+    DEMO_VIDEO_URL: Optional[str] = None
+    DEMO_AUDIO_URL: Optional[str] = None
     
     # Model Pricing Defaults (v2026_09) - Cost per 1k tokens
     OPENAI_GPT4O_PROMPT_COST: float = 0.0025

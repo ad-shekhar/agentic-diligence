@@ -982,26 +982,34 @@
       </div>
 
       <div class="modal-body" style="padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px;">
-        <!-- Video Player Section -->
+        <!-- Video / Lightweight Animated Preview Section -->
         <div style="background: #000; border-radius: 8px; overflow: hidden; border: 1px solid #30363d; position: relative;">
+          {% if demo_video_url %}
           <video id="demo-video-player" controls autoplay loop style="width: 100%; max-height: 480px; display: block; object-fit: contain;">
-            <source src="/static/agentic_diligence_demo.mp4" type="video/mp4">
+            <source src="{{ demo_video_url }}" type="video/mp4">
             Your browser does not support the video tag.
           </video>
+          {% else %}
+          <img src="/static/agentic_diligence_demo_animated.webp" alt="Agentic Diligence Walkthrough Preview" style="width: 100%; max-height: 480px; display: block; object-fit: contain; margin: 0 auto;">
+          {% endif %}
         </div>
 
-        <!-- Audio Voiceover Bar -->
-        <div style="background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 14px 18px; display: flex; align-items: center; justify-content: space-between; gap: 16px;">
+        <!-- Audio Voiceover Bar (Optional External URL) -->
+        <div style="background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 14px 18px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;">
           <div style="display: flex; align-items: center; gap: 12px;">
             <span style="font-size: 1.5rem;">🎙️</span>
             <div>
-              <div style="font-weight: 600; color: #f0f6fc; font-size: 0.95rem;">Studio Audio Voiceover (Concept Narration)</div>
-              <div style="font-size: 0.8rem; color: #8b949e;">Narrator: Microsoft Zira (Tech Diligence Specialist) • 4m 07s</div>
+              <div style="font-weight: 600; color: #f0f6fc; font-size: 0.95rem;">Audio Voiceover Tour</div>
+              <div style="font-size: 0.8rem; color: #8b949e;">
+                {% if demo_audio_url %}External narration stream configured via DEMO_AUDIO_URL{% else %}Lightweight preview mode active (set DEMO_VIDEO_URL / DEMO_AUDIO_URL in .env for full narration){% endif %}
+              </div>
             </div>
           </div>
+          {% if demo_audio_url %}
           <audio id="demo-audio-player" controls style="height: 38px; min-width: 320px;">
-            <source src="/static/agentic_diligence_voiceover.wav" type="audio/wav">
+            <source src="{{ demo_audio_url }}">
           </audio>
+          {% endif %}
         </div>
 
         <!-- Concept Chapter Grid -->
@@ -1027,7 +1035,7 @@
 
       <div class="modal-footer" style="padding: 12px 24px; border-top: 1px solid #30363d; background: #161b22; display: flex; justify-content: space-between; align-items: center;">
         <div style="font-size: 0.82rem; color: #8b949e;">
-          Need raw files? <a href="/static/agentic_diligence_demo.mp4" download style="color: #58a6ff; text-decoration: none;">Download MP4 Video</a> | <a href="/static/agentic_diligence_voiceover.wav" download style="color: #58a6ff; text-decoration: none;">Download WAV Audio</a>
+          Sample Deliverables: <a href="/api/v1/samples/acmeai/ic-memo.pdf" download style="color: #58a6ff; text-decoration: none;">AcmeAI IC Memo (PDF)</a> | <a href="/api/v1/samples/acmeai/cyclonedx-aibom.json" download style="color: #58a6ff; text-decoration: none;">CycloneDX 1.6 (JSON)</a>
         </div>
         <button class="btn btn-secondary" id="btn-close-demo-modal">Close Tour</button>
       </div>

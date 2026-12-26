@@ -1,37 +1,12 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Trust, Governance & Security | Agentic Diligence</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/design-system.css">
-</head>
-<body class="public-page">
+{% extends "base_public.html" %}
 
-  <header class="public-nav">
-    <a href="/" class="public-nav-brand">
-      <div class="brand-icon">⬡</div>
-      <span>AGENTIC DILIGENCE</span>
-    </a>
-    <ul class="public-nav-links">
-      <li><a href="/product">Product</a></li>
-      <li><a href="/capabilities">Capabilities</a></li>
-      <li><a href="/how-it-works">How It Works</a></li>
-      <li><a href="/trust" class="active">Trust & Security</a></li>
-      <li><a href="/docs">Documentation</a></li>
-    </ul>
-    <div style="display: flex; align-items: center; gap: var(--space-3);">
-      <a href="/app" class="btn btn-secondary btn-sm">Enter Workspace</a>
-      <a href="/get-started" class="btn btn-primary btn-sm">Get Started →</a>
-    </div>
-  </header>
+{% block title %}Trust, Governance & Security | Agentic Diligence{% endblock %}
 
-  <main class="public-container" style="padding-top: var(--space-12);">
+{% block main_attrs %}style="padding-top: var(--space-12);"{% endblock %}
+
+{% block content %}
     <div style="max-width: 800px; margin-bottom: var(--space-12);">
-      <div class="badge badge-success" style="margin-bottom: var(--space-3);">GOVERNANCE & INTEGRITY</div>
+      <div class="badge badge-success" style="margin-bottom: var(--space-3);">GOVERNANCE &amp; INTEGRITY</div>
       <h1 style="font-size: 2.75rem; margin-bottom: var(--space-4);">Engineered for Verifiable Mathematical Trust</h1>
       <p style="font-size: 1.15rem; line-height: 1.6;">
         Agentic Diligence is built on strict epistemic foundations. We do not invent trust scores, fabricate compliance badges, or assume unobserved software behavior succeeded.
@@ -70,7 +45,7 @@
             <tr>
               <th style="width: 100px;">Level</th>
               <th style="width: 220px;">Category</th>
-              <th>Description & Verification Standard</th>
+              <th>Description &amp; Verification Standard</th>
               <th style="width: 160px;">Tamper Resistance</th>
             </tr>
           </thead>
@@ -106,7 +81,7 @@
 
     <!-- Security & Redaction Boundaries -->
     <div class="card" style="margin-bottom: var(--space-12);">
-      <h3 style="margin-bottom: var(--space-3);">Data Privacy & Automated Redaction</h3>
+      <h3 style="margin-bottom: var(--space-3);">Data Privacy &amp; Automated Redaction</h3>
       <p style="margin-bottom: var(--space-4);">
         Agentic Diligence is designed to audit agent execution without leaking intellectual property, end-user personal data, or infrastructure credentials:
       </p>
@@ -120,7 +95,7 @@
           <p style="font-size: 0.85rem;">Manifest verification strictly enforces directory containment (<code>os.path.commonpath</code>), rejecting directory traversal sequences (<code>..</code>) and absolute host path escapes.</p>
         </div>
         <div>
-          <h4>Local & Air-Gapped Operation</h4>
+          <h4>Local &amp; Air-Gapped Operation</h4>
           <p style="font-size: 0.85rem;">The platform can execute completely offline in air-gapped auditor sandboxes without phoning home or transmitting telemetry to cloud servers.</p>
         </div>
       </div>
@@ -132,14 +107,4 @@
       <p style="margin: var(--space-2) auto var(--space-6);">Experience an evidence-first technical due diligence workflow.</p>
       <a href="/app" class="btn btn-primary btn-lg">Launch Diligence Workspace →</a>
     </div>
-  </main>
-
-  <footer class="public-footer">
-    <div class="footer-bottom" style="border-top: none; padding-top: 0;">
-      <span>© 2026 Agentic Diligence (AGD). OpenTelemetry GenAI Semantic Conventions v1.28.0.</span>
-      <a href="/docs">Next: Documentation →</a>
-    </div>
-  </footer>
-
-</body>
-</html>
+{% endblock %}

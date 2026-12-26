@@ -145,3 +145,43 @@ def test_api_docs_endpoint(client):
     response = client.get("/api/docs")
     assert response.status_code == 200
     assert "swagger" in response.text.lower() or "openapi" in response.text.lower()
+
+
+def test_docs_hub_alias_and_no_raw_binary_media(client):
+    """Verify /docs-hub alias resolves and public/cockpit pages contain zero raw .mp4/.wav links."""
+    hub_res = client.get("/docs-hub")
+    assert hub_res.status_code == 200
+    assert "Agentic Diligence Documentation" in hub_res.text
+
+    landing_res = client.get("/")
+    assert landing_res.status_code == 200
+    assert ".mp4" not in landing_res.text
+    assert ".wav" not in landing_res.text
+    assert "/api/v1/samples/acmeai/ic-memo.pdf" in landing_res.text
+    assert "/api/v1/samples/acmeai/cyclonedx-aibom.json" in landing_res.text
+    assert "pill-verified" in landing_res.text
+    assert "pill-partial" in landing_res.text
+    assert "pill-contradicted" in landing_res.text
+
+    cockpit_res = client.get("/cockpit")
+    assert cockpit_res.status_code == 200
+    assert "/static/agentic_diligence_demo.mp4" not in cockpit_res.text
+    assert "/static/agentic_diligence_voiceover.wav" not in cockpit_res.text
+    assert "agentic_diligence_demo_animated.webp" in cockpit_res.text
+
+
+def test_acmeai_sample_deliverable_downloads(client):
+    """Verify real engine-compiled AcmeAI IC Memo PDF and CycloneDX 1.6 AI-BOM sample downloads."""
+    pdf_res = client.get("/api/v1/samples/acmeai/ic-memo.pdf")
+    assert pdf_res.status_code == 200
+    assert pdf_res.headers["content-type"].startswith("application/pdf")
+    assert pdf_res.content[:5] == b"%PDF-"
+
+    cdx_res = client.get("/api/v1/samples/acmeai/cyclonedx-aibom.json")
+    assert cdx_res.status_code == 200
+    assert cdx_res.headers["content-type"].startswith("application/json")
+    assert cdx_res.headers.get("X-CycloneDX-SpecVersion") == "1.6"
+    assert cdx_res.headers.get("X-CycloneDX-Valid") == "true"
+    bom = cdx_res.json()
+    assert bom.get("bomFormat") == "CycloneDX"
+    assert bom.get("specVersion") == "1.6"

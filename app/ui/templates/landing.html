@@ -1,36 +1,8 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Agentic Diligence | Enterprise AI Agent Due Diligence Platform</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/design-system.css">
-</head>
-<body class="public-page">
+{% extends "base_public.html" %}
 
-  <!-- Public Sticky Navigation -->
-  <header class="public-nav">
-    <a href="/" class="public-nav-brand">
-      <div class="brand-icon">⬡</div>
-      <span>AGENTIC DILIGENCE</span>
-    </a>
-    <ul class="public-nav-links">
-      <li><a href="/product">Product</a></li>
-      <li><a href="/capabilities">Capabilities</a></li>
-      <li><a href="/how-it-works">How It Works</a></li>
-      <li><a href="/trust">Trust & Security</a></li>
-      <li><a href="/docs">Documentation</a></li>
-    </ul>
-    <div style="display: flex; align-items: center; gap: var(--space-3);">
-      <a href="/app" class="btn btn-secondary btn-sm">Enter Workspace</a>
-      <a href="/get-started" class="btn btn-primary btn-sm">Get Started →</a>
-    </div>
-  </header>
+{% block main_class %}{% endblock %}
 
-  <main>
+{% block content %}
     <!-- Hero Section -->
     <section class="public-container hero-section">
       <div class="hero-badge">
@@ -93,7 +65,7 @@
             <p>Presents pitch-deck assertions directly against empirical telemetry bounds. "Absence of evidence is not evidence of absence"—unknown intervals widen confidence bounds rather than falsely verifying claims.</p>
           </div>
           <div>
-            <div style="width: 40px; height: 40px; border-radius: var(--radius-md); background: rgba(16, 185, 129, 0.12); color: var(--color-success); display: flex; align-items: center; justify-content: center; font-size: 1.25rem; font-weight: 700; margin-bottom: var(--space-4);">3</div>
+            <div style="width: 40px; height: 40px; border-radius: var(--radius-md); background: var(--color-success-bg); color: var(--color-success); display: flex; align-items: center; justify-content: center; font-size: 1.25rem; font-weight: 700; margin-bottom: var(--space-4);">3</div>
             <h3>Decision-Ready Diligence Packages</h3>
             <p>Compiles standardized Investment Committee (IC) Memos, CycloneDX 1.6 compliant AI Bill of Materials (AI-BOM), and cryptographically sealed evidence bundles with manifest integrity verification.</p>
           </div>
@@ -170,8 +142,16 @@
           <div>
             <p style="text-transform: uppercase; font-size: 0.75rem; letter-spacing: 0.1em; color: var(--accent-primary); font-weight: 700;">LIVE AUDIT PREVIEW</p>
             <h2>AcmeAI Autonomous Support Agent (Benchmark)</h2>
+            <p style="margin: var(--space-1) 0 0; font-size: 0.9rem;">Inspect calibrated Scenario A runtime findings and download genuine engine-compiled deliverables.</p>
           </div>
-          <a href="/app" class="btn btn-primary btn-sm">Open Full Audit Cockpit →</a>
+          <div style="display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center;">
+            <a href="/api/v1/samples/acmeai/ic-memo.pdf" class="btn btn-outline btn-sm" download="acmeai_ic_memo_sample.pdf">⬇ Sample IC Memo (PDF)</a>
+            <a href="/api/v1/samples/acmeai/cyclonedx-aibom.json" class="btn btn-outline btn-sm" download="acmeai_aibom_cyclonedx_1_6.json">⬇ CycloneDX 1.6 JSON</a>
+            {% if demo_video_url %}
+            <a href="{{ demo_video_url }}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">▶ Watch Walkthrough</a>
+            {% endif %}
+            <a href="/app" class="btn btn-primary btn-sm">Open Full Audit Cockpit →</a>
+          </div>
         </div>
 
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space-4); margin-bottom: var(--space-6);">
@@ -197,7 +177,7 @@
           </div>
         </div>
 
-        <div class="table-container">
+        <div class="table-container" style="margin-bottom: var(--space-6);">
           <table class="data-table">
             <thead>
               <tr>
@@ -221,6 +201,12 @@
                 <td>Observed costs exceed pitch deck ceiling by 5.46x due to multi-turn reasoning loops.</td>
               </tr>
               <tr>
+                <td>Continuous automated QA evaluation on all turns</td>
+                <td>42.0% eval coverage observed</td>
+                <td><span class="badge pill-partial">PARTIAL</span></td>
+                <td>Evaluation guardrails observed on 42% of traces; uninstrumented turns widen bounds.</td>
+              </tr>
+              <tr>
                 <td>Multi-cloud resilient model orchestration</td>
                 <td>HHI = 6,192 / 10,000</td>
                 <td><span class="badge pill-verified">VERIFIED</span></td>
@@ -229,6 +215,23 @@
             </tbody>
           </table>
         </div>
+
+        <div class="card" style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-6); flex-wrap: wrap; background: var(--bg-surface-1);">
+          <div style="flex: 1; min-width: 260px;">
+            <span class="badge badge-primary" style="margin-bottom: var(--space-2);">WORKFLOW WALKTHROUGH</span>
+            <h3 style="margin-bottom: var(--space-2);">From OTLP Ingestion to Verifiable Diligence Deliverables</h3>
+            <p style="font-size: 0.875rem; margin-bottom: var(--space-3);">
+              Inspect every span hash, human-intervention boundary, CycloneDX 1.6 component, and stress-test sensitivity inside the workspace.
+            </p>
+            <div style="display: flex; gap: var(--space-2); flex-wrap: wrap;">
+              <a href="/api/v1/samples/acmeai/ic-memo.pdf" class="btn btn-secondary btn-sm" download="acmeai_ic_memo_sample.pdf">📄 AcmeAI IC Memo PDF</a>
+              <a href="/api/v1/samples/acmeai/cyclonedx-aibom.json" class="btn btn-secondary btn-sm" download="acmeai_aibom_cyclonedx_1_6.json">📋 AcmeAI CycloneDX 1.6</a>
+            </div>
+          </div>
+          <div style="flex: 0 0 360px; max-width: 100%; border-radius: var(--radius-md); overflow: hidden; border: 1px solid var(--border-strong); background: var(--bg-root);">
+            <img src="/static/agentic_diligence_demo_animated.webp" alt="Agentic Diligence Cockpit Walkthrough Preview" style="width: 100%; display: block; height: auto;" loading="lazy">
+          </div>
+        </div>
       </div>
     </section>
 
@@ -236,60 +239,11 @@
     <section class="public-container" style="text-align: center; padding: var(--space-16) var(--space-6);">
       <h2 style="font-size: 2.5rem; margin-bottom: var(--space-4);">Evaluate AI Agents With Evidence, Not Assumptions.</h2>
       <p style="max-width: 600px; margin: 0 auto var(--space-8); color: var(--text-secondary); font-size: 1.1rem;">
-        Deploy our standardized diligence platform for M&A, VC investments, and enterprise procurement audits.
+        Deploy our standardized diligence platform for M&amp;A, VC investments, and enterprise procurement audits.
       </p>
       <div style="display: flex; justify-content: center; gap: var(--space-4);">
         <a href="/get-started" class="btn btn-primary btn-lg">Get Started Now</a>
         <a href="/app" class="btn btn-secondary btn-lg">Open Application</a>
       </div>
     </section>
-  </main>
-
-  <!-- Enterprise Public Footer -->
-  <footer class="public-footer">
-    <div class="footer-grid">
-      <div class="footer-col">
-        <div class="public-nav-brand" style="margin-bottom: var(--space-3);">
-          <div class="brand-icon">⬡</div>
-          <span>AGENTIC DILIGENCE</span>
-        </div>
-        <p style="font-size: 0.85rem; max-width: 320px;">
-          The verifiable technical due diligence platform for autonomous AI agent runtimes, operational economics, and software supply chain integrity.
-        </p>
-      </div>
-      <div class="footer-col">
-        <h4>Product</h4>
-        <ul>
-          <li><a href="/product">Platform Tour</a></li>
-          <li><a href="/capabilities">Analytical Engines</a></li>
-          <li><a href="/how-it-works">Methodology</a></li>
-          <li><a href="/trust">Trust & Security</a></li>
-        </ul>
-      </div>
-      <div class="footer-col">
-        <h4>Workspace</h4>
-        <ul>
-          <li><a href="/app">Overview</a></li>
-          <li><a href="/app/projects">Evaluations Catalog</a></li>
-          <li><a href="/app/integrations">OTel / MCP Ingestion</a></li>
-          <li><a href="/get-started">New Evaluation Wizard</a></li>
-        </ul>
-      </div>
-      <div class="footer-col">
-        <h4>Resources</h4>
-        <ul>
-          <li><a href="/docs">Documentation Hub</a></li>
-          <li><a href="/api/docs" target="_blank">OpenAPI Swagger UI</a></li>
-          <li><a href="/v1/compatibility">Integration Matrix</a></li>
-          <li><a href="https://cyclonedx.org" target="_blank" rel="noopener">CycloneDX Standard</a></li>
-        </ul>
-      </div>
-    </div>
-    <div class="footer-bottom">
-      <span>© 2026 Agentic Diligence (AGD). OpenTelemetry GenAI Semantic Conventions v1.28.0 Compliant.</span>
-      <span>Evidence-First AI Technical Diligence</span>
-    </div>
-  </footer>
-
-</body>
-</html>
+{% endblock %}

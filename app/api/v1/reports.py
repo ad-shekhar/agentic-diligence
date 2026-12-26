@@ -20,7 +20,7 @@ from app.db.models import Assessment, Company, Report
 from app.db.session import get_db
 from app.projects.service import get_project_by_id_or_company
 from app.reporting.builder import build_due_diligence_report
-from app.reporting.bundle import verify_diligence_bundle
+from app.reporting.bundle import create_diligence_bundle, verify_diligence_bundle
 from app.reporting.manifest import verify_bundle_integrity
 from app.reporting.service import (
     assemble_canonical_diligence_report_package,
@@ -318,14 +318,17 @@ def verify_diligence_package_endpoint(
     db: Session = Depends(get_db),
 ):
     """
-    Verifies the integrity, authenticity, and SHA-256 chain-of-custody seal
+    Verifies the integrity, authenticity, Ed25519 signature, and SHA-256 chain-of-custody
     of a diligence bundle .zip given its file path.
     """
     bundle_path = payload.get("bundle_path")
     if not bundle_path:
         raise HTTPException(status_code=400, detail="Missing required 'bundle_path' parameter.")
     safe_path = validate_safe_path(bundle_path, param_name="bundle_path")
-    res = verify_diligence_bundle(safe_path)
+    pubkey_pem = payload.get("public_key_pem")
+    if not pubkey_pem and payload.get("public_key_path"):
+        pubkey_pem = validate_safe_path(str(payload["public_key_path"]), param_name="public_key_path")
+    res = verify_diligence_bundle(safe_path, public_key=pubkey_pem)
     record_audit_log(
         db,
         ctx,
@@ -335,6 +338,77 @@ def verify_diligence_package_endpoint(
         payload_sha256=_sha256_file(safe_path),
     )
     return res
+
+
+@router.post("/reports/bundle")
+def build_and_sign_diligence_bundle_route(
+    payload: Dict[str, Any] = Body(...),
+    ctx: AuthenticatedContext = Depends(require_roles(Role.ADMIN, Role.AUDITOR)),
+    db: Session = Depends(get_db),
+):
+    """
+    Builds a complete due diligence package archive and seals/signs its manifest
+    with Ed25519 (`sign=True` by default), recording BUNDLE_SIGN in AuditLog.
+    """
+    identifier = payload.get("project_id") or payload.get("company_id")
+    if not identifier:
+        raise HTTPException(status_code=400, detail="Either 'project_id' or 'company_id' is required.")
+    company_id = resolve_scoped_company_id(db, str(identifier), ctx)
+    company = db.query(Company).filter(Company.id == company_id).first()
+    if not company:
+        raise HTTPException(status_code=404, detail=f"Company '{company_id}' not found.")
+
+    sign_bundle = bool(payload.get("sign", True))
+    private_key_pem = payload.get("private_key_pem")
+    raw_out_dir = payload.get("output_dir")
+    out_dir = (
+        validate_safe_path(str(raw_out_dir), param_name="output_dir")
+        if raw_out_dir
+        else os.path.join(".", "bundles", company_id)
+    )
+    os.makedirs(out_dir, exist_ok=True)
+
+    package = build_due_diligence_report(db, company_id, output_dir=out_dir)
+    zip_path = os.path.join(out_dir, f"diligence_package_{company_id}.zip")
+    abs_zip = create_diligence_bundle(
+        package,
+        output_zip_path=zip_path,
+        sign=sign_bundle,
+        private_key=private_key_pem,
+    )
+    sig_meta = (package.get("audit_manifest") or {}).get("signature") or {}
+    bundle_sha = _sha256_file(abs_zip)
+
+    record_audit_log(
+        db,
+        ctx,
+        action="BUNDLE_SIGN" if sign_bundle else "BUNDLE_SEAL",
+        resource_type="bundle",
+        resource_id=company_id,
+        payload_sha256=bundle_sha,
+        details={
+            "bundle_path": abs_zip,
+            "signed": sign_bundle,
+            "signature_alg": sig_meta.get("signature_alg"),
+            "public_key_fingerprint": sig_meta.get("public_key_fingerprint"),
+        },
+    )
+
+    return {
+        "company_id": company_id,
+        "bundle_path": abs_zip,
+        "bundle_sha256": bundle_sha,
+        "signed": bool(sig_meta),
+        "signature": {
+            "signature_alg": sig_meta.get("signature_alg"),
+            "public_key_fingerprint": sig_meta.get("public_key_fingerprint"),
+            "signed_at": sig_meta.get("signed_at"),
+            "signature_b64": sig_meta.get("signature_b64"),
+        }
+        if sig_meta
+        else None,
+        "public_key_pem": sig_meta.get("public_key_pem"),
+    }
 
 
 @router.get("/companies/{company_id}/claim-matrix")

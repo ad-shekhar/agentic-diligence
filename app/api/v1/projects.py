@@ -1,13 +1,15 @@
 """Phase 9 Project Lifecycle Management endpoints (`/api/v1/projects`)."""
 
+import json
 from typing import Any, Dict, Optional
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Query
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request
 from sqlalchemy.orm import Session
 
 from app.api.v1.shared import resolve_scoped_project
 from app.db.models import Claim, VerificationStatus
 from app.db.session import get_db
+from app.epistemic.claim_dsl import ClaimSpecValidationError, evaluate_claim_spec_for_project
 from app.projects.service import (
     archive_project,
     create_project,
@@ -248,6 +250,85 @@ def override_project_claim_route(
         "verification_status": claim.verification_status.value,
         "verification_reason": claim.verification_reason,
     }
+
+
+@router.post("/projects/{project_id}/claims/evaluate")
+async def evaluate_project_claims_dsl_route(
+    project_id: str,
+    request: Request,
+    ctx: AuthenticatedContext = Depends(require_roles(Role.ADMIN, Role.AUDITOR)),
+    db: Session = Depends(get_db),
+):
+    """
+    Evaluates a declarative YAML or JSON Claim-as-Code specification against measured
+    runtime telemetry, failure cascades, provider concentration, and tool privilege risks.
+    """
+    project = resolve_scoped_project(db, project_id, ctx)
+    content_type = request.headers.get("content-type", "").lower()
+    spec_format: Optional[str] = request.query_params.get("format")
+    min_samples_raw = request.query_params.get("min_sample_size")
+    min_samples = int(min_samples_raw) if min_samples_raw and min_samples_raw.isdigit() else None
+    raw_spec: Any
+
+    if "multipart/form-data" in content_type:
+        form = await request.form()
+        file_field = form.get("file")
+        if not file_field:
+            raise HTTPException(status_code=400, detail="Missing 'file' field in multipart upload.")
+        raw_bytes = await file_field.read()
+        raw_spec = raw_bytes.decode("utf-8", errors="replace")
+        fname = str(getattr(file_field, "filename", "") or "").lower()
+        if not spec_format:
+            spec_format = "yaml" if fname.endswith((".yml", ".yaml")) else ("json" if fname.endswith(".json") else None)
+    else:
+        raw_bytes = await request.body()
+        if not raw_bytes:
+            raise HTTPException(status_code=400, detail="Claim specification body cannot be empty.")
+        raw_text = raw_bytes.decode("utf-8", errors="replace")
+        if "yaml" in content_type:
+            raw_spec = raw_text
+            spec_format = spec_format or "yaml"
+        else:
+            try:
+                parsed_body = json.loads(raw_text)
+                if isinstance(parsed_body, dict) and "spec" in parsed_body:
+                    raw_spec = parsed_body["spec"]
+                    spec_format = spec_format or parsed_body.get("format")
+                    if parsed_body.get("min_sample_size") is not None:
+                        min_samples = int(parsed_body["min_sample_size"])
+                else:
+                    raw_spec = parsed_body
+                    spec_format = spec_format or "json"
+            except json.JSONDecodeError:
+                raw_spec = raw_text
+
+    try:
+        res = evaluate_claim_spec_for_project(
+            db=db,
+            project_identifier=project.id,
+            raw_spec=raw_spec,
+            spec_format=spec_format,
+            min_sample_size_override=min_samples,
+            org_id=ctx.org_id,
+        )
+        record_audit_log(
+            db,
+            ctx,
+            action="CLAIM_DSL_EVALUATE",
+            resource_type="project",
+            resource_id=project.id,
+            payload_sha256=res.get("spec_sha256"),
+            details={
+                "spec_format": res.get("spec_format"),
+                "overall_verdict": res.get("summary", {}).get("overall_verdict"),
+                "total_claims": res.get("summary", {}).get("total_claims"),
+            },
+        )
+        return res
+    except ClaimSpecValidationError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
 @router.get("/audit-logs")

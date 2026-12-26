@@ -75,6 +75,53 @@ def generate_demo_report(scenario, output_pdf, output_json, output_dir, sample_s
     finally:
         db.close()
 
+@cli.command("verify")
+@click.argument("bundle_path")
+@click.option("--pubkey", default=None, help="Path to Ed25519 public key PEM file for pinned offline verification")
+def verify_cli(bundle_path, pubkey):
+    """
+    Offline cryptographic verifier (`agd verify <bundle.zip>`):
+    validates every file SHA-256 against the manifest and verifies the Ed25519 signature.
+    """
+    pubkey_source = pubkey
+    if pubkey and not os.path.exists(pubkey):
+        click.echo(f"[ERROR] Public key file not found: {pubkey}", err=True)
+        sys.exit(2)
+
+    res = verify_diligence_bundle(bundle_path, public_key=pubkey_source)
+    sig = res.get("signature", {})
+
+    click.echo("\n=========================================================================")
+    click.echo("  AGENTIC DILIGENCE OFFLINE BUNDLE VERIFICATION")
+    click.echo("=========================================================================")
+    click.echo(f"  Bundle      : {res.get('bundle_path', bundle_path)}")
+    click.echo(f"  Verdict     : {'[PASSED] VERIFIED' if res['is_valid'] else '[FAILED] ' + res.get('status', 'ERROR')}")
+    click.echo(f"  Files Check : {res.get('total_files_checked', 0)}")
+    if sig.get("signature_present"):
+        sig_state = "VALID" if sig.get("signature_valid") else "INVALID"
+        click.echo(
+            f"  Signature   : {sig.get('signature_alg', 'Ed25519')} [{sig_state}] "
+            f"Fingerprint: {(sig.get('public_key_fingerprint') or '')[:24]}..."
+        )
+    else:
+        click.echo("  Signature   : NONE (Unsigned bundle)")
+    click.echo("-------------------------------------------------------------------------")
+
+    for f in res.get("checked_files", []):
+        icon = "[OK]" if f.get("status") == "VERIFIED" else "[FAIL]"
+        digest_preview = (f.get("digest") or f.get("actual") or f.get("expected") or "")[:24]
+        click.echo(f"  {icon} {f['file']:<28} {digest_preview}...")
+
+    if res.get("errors"):
+        click.echo("\n  Tamper / Integrity Diagnostics:")
+        for err in res["errors"]:
+            click.echo(f"  - [X] {err}")
+    click.echo("=========================================================================\n")
+
+    if not res["is_valid"]:
+        sys.exit(1)
+
+
 @cli.command()
 @click.option("--bundle", required=True, help="Path to .zip diligence bundle file to verify")
 def verify_bundle(bundle):

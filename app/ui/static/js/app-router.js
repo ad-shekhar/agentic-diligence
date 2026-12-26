@@ -13,7 +13,13 @@ document.addEventListener("DOMContentLoaded", () => {
     navigateTo,
   });
 
-  loadCompaniesList(() => updateTargetSwitcher(navigateTo));
+  loadCompaniesList(() => {
+    updateTargetSwitcher(navigateTo);
+    const currentPath = window.location.pathname.replace(/\/+$/, "") || "/";
+    if (currentPath === "/app") {
+      handleRoute("/app");
+    }
+  });
   handleRoute(window.location.pathname);
 
   window.addEventListener("popstate", () => {

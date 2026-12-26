@@ -11,6 +11,15 @@ class Settings(BaseSettings):
     # Database
     DATABASE_URL: str = os.getenv("DATABASE_URL", "sqlite:///./agentic_diligence.db")
     
+    # Security & Multi-Tenancy RBAC (default False preserves local dev; set AUTH_REQUIRED=true in production)
+    AUTH_REQUIRED: bool = False
+
+    # Ingestion Rate Limiting & Async Worker Queue (Step 5)
+    INGEST_RATE_LIMIT_REQUESTS: int = 300
+    INGEST_RATE_LIMIT_WINDOW_SECONDS: int = 60
+    INGEST_ASYNC_BYTE_THRESHOLD: int = 262144  # 256 KB
+    INGEST_ASYNC_SPAN_THRESHOLD: int = 100
+    
     # External Optional Demo Media URLs (keeps repo binary-free)
     DEMO_VIDEO_URL: Optional[str] = None
     DEMO_AUDIO_URL: Optional[str] = None

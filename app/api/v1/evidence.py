@@ -8,19 +8,26 @@ from sqlalchemy.orm import Session
 
 from app.adapters.pipeline import default_pipeline
 from app.adapters.registry import SourceType
+from app.api.v1.shared import resolve_scoped_company_id, resolve_scoped_project
 from app.db.session import get_db
 from app.epistemic.claims import ClaimDimension, ClaimSchema, ComparisonOperator
 from app.epistemic.tags import TrustLevel
 from app.ingestion.service import list_project_evidence_records
-from app.security.auth import AuthenticatedContext, get_authenticated_context
+from app.security.audit import record_audit_log
+from app.security.auth import AuthenticatedContext, Role, get_authenticated_context, require_roles
 
 router = APIRouter(tags=["evidence"])
 
 
 @router.get("/projects/{project_id}/evidence")
-def get_project_evidence_route(project_id: str, db: Session = Depends(get_db)):
+def get_project_evidence_route(
+    project_id: str,
+    ctx: AuthenticatedContext = Depends(require_roles(Role.ADMIN, Role.AUDITOR, Role.VIEWER)),
+    db: Session = Depends(get_db),
+):
     """Returns evidence records and cryptographic provenance digests for a project."""
-    return list_project_evidence_records(db, project_id)
+    project = resolve_scoped_project(db, project_id, ctx)
+    return list_project_evidence_records(db, project.id, org_id=ctx.org_id)
 
 
 @router.post("/evidence/ingest")
@@ -36,11 +43,18 @@ def ingest_unified_evidence(
 ):
     """
     Ingests telemetry evidence from OTLP, MCP, or Browser sources into the Unified Evidence Registry.
-    Protected by service-to-service API key authentication and strict tenant authorization.
+    Protected by service-to-service API key authentication, role check, and strict tenant authorization.
     """
+    if auth_context.role not in {Role.ADMIN.value, Role.AUDITOR.value, Role.INGEST_KEY.value}:
+        raise HTTPException(
+            status_code=403,
+            detail=f"Forbidden: Role '{auth_context.role}' cannot ingest evidence.",
+        )
+
     target_company = company_id or auth_context.company_id
     if not target_company:
         raise HTTPException(status_code=400, detail="Target company_id must be specified.")
+    target_company = resolve_scoped_company_id(db, target_company, auth_context)
 
     if not auth_context.can_access_company(target_company, db):
         raise HTTPException(
@@ -63,6 +77,15 @@ def ingest_unified_evidence(
             content_type=content_type,
             db=db,
         )
+        record_audit_log(
+            db,
+            auth_context,
+            action="INGEST_TELEMETRY",
+            resource_type="evidence_registry",
+            resource_id=target_company,
+            payload_sha256=getattr(receipt, "provenance_hash", None),
+            details={"source_type": source_type or "auto"},
+        )
         return receipt.to_dict()
     except HTTPException:
         raise
@@ -78,11 +101,18 @@ def verify_unified_claims(
 ):
     """
     Executes claim verification over multi-source correlated telemetry in the unified registry.
-    Protected by service-to-service API key authentication and strict tenant authorization.
+    Protected by service-to-service API key authentication, role check, and strict tenant authorization.
     """
+    if auth_context.role not in {Role.ADMIN.value, Role.AUDITOR.value}:
+        raise HTTPException(
+            status_code=403,
+            detail=f"Forbidden: Role '{auth_context.role}' cannot execute claim verification.",
+        )
+
     target_company = payload.get("company_id") or auth_context.company_id
     if not target_company:
         raise HTTPException(status_code=400, detail="Target company_id must be specified.")
+    target_company = resolve_scoped_company_id(db, target_company, auth_context)
 
     if not auth_context.can_access_company(target_company, db):
         raise HTTPException(
@@ -140,11 +170,18 @@ def list_evidence_records(
 ):
     """
     Lists registered evidence records matching filters.
-    Protected by service-to-service API key authentication and strict tenant authorization.
+    Protected by service-to-service API key authentication, role check, and strict tenant authorization.
     """
+    if auth_context.role not in {Role.ADMIN.value, Role.AUDITOR.value, Role.VIEWER.value}:
+        raise HTTPException(
+            status_code=403,
+            detail=f"Forbidden: Role '{auth_context.role}' cannot read evidence records.",
+        )
+
     target_company = company_id or auth_context.company_id
     if not target_company:
         raise HTTPException(status_code=400, detail="Target company_id must be specified.")
+    target_company = resolve_scoped_company_id(db, target_company, auth_context)
 
     if not auth_context.can_access_company(target_company, db):
         raise HTTPException(
@@ -182,11 +219,18 @@ def get_provenance_envelopes(
 ):
     """
     Returns cryptographic provenance envelopes registered for diligence scope.
-    Protected by service-to-service API key authentication and strict tenant authorization.
+    Protected by service-to-service API key authentication, role check, and strict tenant authorization.
     """
+    if auth_context.role not in {Role.ADMIN.value, Role.AUDITOR.value, Role.VIEWER.value}:
+        raise HTTPException(
+            status_code=403,
+            detail=f"Forbidden: Role '{auth_context.role}' cannot inspect provenance envelopes.",
+        )
+
     target_company = company_id or auth_context.company_id
     if not target_company:
         raise HTTPException(status_code=400, detail="Target company_id must be specified.")
+    target_company = resolve_scoped_company_id(db, target_company, auth_context)
 
     if not auth_context.can_access_company(target_company, db):
         raise HTTPException(

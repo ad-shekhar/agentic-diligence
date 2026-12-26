@@ -4,9 +4,10 @@ import os
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
-from app.db.models import Company, Trace
+from app.db.models import Company, Project, Trace
 from app.ingestion.synthetic import generate_synthetic_scenario
 from app.projects.service import get_project_by_id_or_company
+from app.security.auth import AuthenticatedContext
 
 
 def resolve_company_id(db: Session, identifier: str) -> str:
@@ -15,6 +16,41 @@ def resolve_company_id(db: Session, identifier: str) -> str:
         return identifier
     proj = get_project_by_id_or_company(db, identifier)
     return proj.company_id if proj else identifier
+
+
+def resolve_scoped_project(db: Session, identifier: str, ctx: AuthenticatedContext) -> Project:
+    """Resolves a Project scoped to the caller's organization, raising 403/404 as appropriate."""
+    try:
+        proj = get_project_by_id_or_company(db, identifier, org_id=ctx.org_id)
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    if not proj:
+        raise HTTPException(status_code=404, detail=f"Project '{identifier}' not found.")
+    return proj
+
+
+def resolve_scoped_company_id(db: Session, identifier: str, ctx: AuthenticatedContext) -> str:
+    """
+    Resolves a company ID from a company or project UUID while enforcing `ctx.org_id` isolation.
+    Raises HTTP 403 if a matching Project or Company belongs to a different organization.
+    """
+    if not identifier:
+        return identifier
+    try:
+        proj = get_project_by_id_or_company(db, identifier, org_id=ctx.org_id)
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+
+    if proj:
+        return proj.company_id
+
+    company = db.query(Company).filter(Company.id == identifier).first()
+    if company and not ctx.can_access_org(company.org_id):
+        raise HTTPException(
+            status_code=403,
+            detail=f"Forbidden: Company '{identifier}' belongs to another organization.",
+        )
+    return identifier
 
 
 def validate_safe_path(raw_path: str, param_name: str = "path") -> str:

@@ -219,6 +219,7 @@ def build_due_diligence_report(
     
     # 8. Save Report record in DB
     db_report = Report(
+        org_id=company.org_id,
         company_id=company_id,
         assessment_id=assessment_id,
         title=f"Technical Due Diligence Report - {company.name}",

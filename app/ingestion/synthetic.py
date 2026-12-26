@@ -6,6 +6,7 @@ from typing import Dict, Any
 from sqlalchemy.orm import Session
 
 from app.db.models import Company, Tenant, Trace, Span, CostEvent, HumanIntervention, Claim, InterventionDetectionMethod, CostStatus
+from app.db.session import ensure_default_organization
 from app.config import settings
 
 def generate_synthetic_scenario(
@@ -18,6 +19,7 @@ def generate_synthetic_scenario(
     Generates synthetic telemetry data for 10 distinct benchmark scenarios with reproducible random seeds.
     """
     random.seed(seed)
+    ensure_default_organization(db)
     
     tenant = Tenant(name=f"Tenant for {scenario_name}")
     db.add(tenant)

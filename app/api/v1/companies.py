@@ -15,28 +15,41 @@ from app.analysis.metrics_engine import compute_diligence_metrics
 from app.analysis.stress_test import simulate_stress_test_economics
 from app.analysis.task_segmentation import segment_trace
 from app.analysis.tool_risk import analyze_tool_execution_risk
-from app.api.v1.shared import resolve_company_id
+from app.api.v1.shared import resolve_scoped_company_id
 from app.db.models import Company, Trace
 from app.db.session import get_db
 from app.epistemic.tags import TrustLevel
 from app.ingestion.schema import NormalizedSpan as SchemaSpan
+from app.security.auth import AuthenticatedContext, Role, require_roles
 
 router = APIRouter(tags=["companies"])
 
 
 @router.get("/companies")
-def list_companies(db: Session = Depends(get_db)):
-    """Returns list of all target companies / diligence evaluations in the workspace catalog."""
+def list_companies(
+    ctx: AuthenticatedContext = Depends(require_roles(Role.ADMIN, Role.AUDITOR, Role.VIEWER)),
+    db: Session = Depends(get_db),
+):
+    """Returns list of all target companies / diligence evaluations in the caller's organization."""
     trace_counts = dict(
-        db.query(Trace.company_id, func.count(Trace.id)).group_by(Trace.company_id).all()
+        db.query(Trace.company_id, func.count(Trace.id))
+        .filter(Trace.org_id == ctx.org_id)
+        .group_by(Trace.company_id)
+        .all()
     )
-    companies = db.query(Company).order_by(Company.created_at.desc()).all()
+    companies = (
+        db.query(Company)
+        .filter(Company.org_id == ctx.org_id)
+        .order_by(Company.created_at.desc())
+        .all()
+    )
     results = []
     for c in companies:
         cnt = trace_counts.get(c.id, 0)
         results.append(
             {
                 "id": c.id,
+                "org_id": c.org_id,
                 "name": c.name,
                 "domain": c.domain,
                 "created_at": c.created_at.isoformat() if c.created_at else None,
@@ -48,45 +61,69 @@ def list_companies(db: Session = Depends(get_db)):
 
 
 @router.get("/companies/{company_id}/autonomy")
-def get_company_autonomy(company_id: str, db: Session = Depends(get_db)):
+def get_company_autonomy(
+    company_id: str,
+    ctx: AuthenticatedContext = Depends(require_roles(Role.ADMIN, Role.AUDITOR, Role.VIEWER)),
+    db: Session = Depends(get_db),
+):
     """Returns deterministic Human Intervention Rate and autonomy breakdown."""
-    company_id = resolve_company_id(db, company_id)
+    company_id = resolve_scoped_company_id(db, company_id, ctx)
     return analyze_human_intervention(db, company_id)
 
 
 @router.get("/companies/{company_id}/economics")
-def get_company_economics(company_id: str, db: Session = Depends(get_db)):
+def get_company_economics(
+    company_id: str,
+    ctx: AuthenticatedContext = Depends(require_roles(Role.ADMIN, Role.AUDITOR, Role.VIEWER)),
+    db: Session = Depends(get_db),
+):
     """Returns unit economics, cost per task, and latency percentiles."""
-    company_id = resolve_company_id(db, company_id)
+    company_id = resolve_scoped_company_id(db, company_id, ctx)
     return analyze_unit_economics(db, company_id)
 
 
 @router.get("/companies/{company_id}/dependencies")
-def get_company_dependencies(company_id: str, db: Session = Depends(get_db)):
+def get_company_dependencies(
+    company_id: str,
+    ctx: AuthenticatedContext = Depends(require_roles(Role.ADMIN, Role.AUDITOR, Role.VIEWER)),
+    db: Session = Depends(get_db),
+):
     """Returns provider concentration and Herfindahl-Hirschman Index (HHI)."""
-    company_id = resolve_company_id(db, company_id)
+    company_id = resolve_scoped_company_id(db, company_id, ctx)
     return analyze_provider_dependencies(db, company_id)
 
 
 @router.get("/companies/{company_id}/cascades")
-def get_company_cascades(company_id: str, db: Session = Depends(get_db)):
+def get_company_cascades(
+    company_id: str,
+    ctx: AuthenticatedContext = Depends(require_roles(Role.ADMIN, Role.AUDITOR, Role.VIEWER)),
+    db: Session = Depends(get_db),
+):
     """Returns failure cascade and retry cost amplification metrics."""
-    company_id = resolve_company_id(db, company_id)
+    company_id = resolve_scoped_company_id(db, company_id, ctx)
     return analyze_failure_cascades(db, company_id)
 
 
 @router.get("/companies/{company_id}/tool-risk")
-def get_company_tool_risk(company_id: str, db: Session = Depends(get_db)):
+def get_company_tool_risk(
+    company_id: str,
+    ctx: AuthenticatedContext = Depends(require_roles(Role.ADMIN, Role.AUDITOR, Role.VIEWER)),
+    db: Session = Depends(get_db),
+):
     """Returns tool privilege and sandbox execution risk assessment."""
-    company_id = resolve_company_id(db, company_id)
+    company_id = resolve_scoped_company_id(db, company_id, ctx)
     return analyze_tool_execution_risk(db, company_id)
 
 
 @router.get("/companies/{company_id}/defensibility")
-def get_company_defensibility(company_id: str, db: Session = Depends(get_db)):
+def get_company_defensibility(
+    company_id: str,
+    ctx: AuthenticatedContext = Depends(require_roles(Role.ADMIN, Role.AUDITOR, Role.VIEWER)),
+    db: Session = Depends(get_db),
+):
     """Returns defensibility score, proprietary scaffolding, and moat analysis."""
+    company_id = resolve_scoped_company_id(db, company_id, ctx)
     try:
-        company_id = resolve_company_id(db, company_id)
         return analyze_defensibility_and_moat(db, company_id)
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
@@ -96,14 +133,15 @@ def get_company_defensibility(company_id: str, db: Session = Depends(get_db)):
 def run_company_stress_test(
     company_id: str,
     payload: Dict[str, Any] = Body(default={}),
+    ctx: AuthenticatedContext = Depends(require_roles(Role.ADMIN, Role.AUDITOR)),
     db: Session = Depends(get_db),
 ):
     """
     Runs sensitivity and operational stress testing against token inflation,
     provider price shocks, volume scaling, and fully-loaded human labor economics.
     """
+    company_id = resolve_scoped_company_id(db, company_id, ctx)
     try:
-        company_id = resolve_company_id(db, company_id)
         vol = float(payload.get("volume_multiplier", 1.0))
         shock = float(payload.get("provider_price_shock_pct", 0.0))
         wage = float(payload.get("human_hourly_wage_usd", 28.0))
@@ -126,6 +164,7 @@ def run_company_stress_test(
 def get_company_metrics(
     company_id: str,
     gap_heuristic_ms: float = 30_000,
+    ctx: AuthenticatedContext = Depends(require_roles(Role.ADMIN, Role.AUDITOR, Role.VIEWER)),
     db: Session = Depends(get_db),
 ):
     """
@@ -134,8 +173,8 @@ def get_company_metrics(
 
     Returns all 8 epistemically-tagged diligence signals.
     """
+    company_id = resolve_scoped_company_id(db, company_id, ctx)
     try:
-        company_id = resolve_company_id(db, company_id)
         traces = db.query(Trace).filter(Trace.company_id == company_id).all()
         if not traces:
             raise HTTPException(status_code=404, detail=f"No traces found for company {company_id}")

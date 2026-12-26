@@ -10,7 +10,8 @@ from typing import Dict, Any, List, Optional
 from sqlalchemy.orm import Session
 from sqlalchemy import or_, desc
 
-from app.db.models import Project, ProjectActivity, Company, Tenant, Trace, Assessment
+from app.db.models import DEFAULT_ORG_ID, Assessment, Company, Project, ProjectActivity, Tenant, Trace
+from app.db.session import ensure_default_organization
 
 
 def get_default_tenant(db: Session) -> Tenant:
@@ -28,10 +29,13 @@ def get_or_create_project_for_company(db: Session, company: Company) -> Project:
     Ensures every existing or newly ingested company has an associated Project,
     guaranteeing seamless backward compatibility across historical evaluations.
     """
+    ensure_default_organization(db)
     project = db.query(Project).filter(Project.company_id == company.id).first()
     if not project:
         tenant_id = company.tenant_id or get_default_tenant(db).id
+        org_id = company.org_id or DEFAULT_ORG_ID
         project = Project(
+            org_id=org_id,
             tenant_id=tenant_id,
             company_id=company.id,
             name=f"{company.name} Due Diligence",
@@ -66,17 +70,23 @@ def create_project(
     assessment_scope: Optional[str] = None,
     evaluation_objective: Optional[str] = None,
     tenant_id: Optional[str] = None,
+    org_id: str = DEFAULT_ORG_ID,
 ) -> Project:
     """
-    Creates a genuine diligence project with an associated target Company.
+    Creates a genuine diligence project with an associated target Company scoped to org_id.
     Does NOT substitute or inject synthetic benchmark data.
     """
+    from app.security.auth import ensure_organization
+
+    ensure_organization(db, org_id)
+
     if not tenant_id:
         tenant = get_default_tenant(db)
         tenant_id = tenant.id
 
     # Create target Company entity
     company = Company(
+        org_id=org_id,
         name=target_name,
         tenant_id=tenant_id,
     )
@@ -84,6 +94,7 @@ def create_project(
     db.flush()
 
     project = Project(
+        org_id=org_id,
         tenant_id=tenant_id,
         company_id=company.id,
         name=name,
@@ -111,26 +122,32 @@ def create_project(
 def list_projects(
     db: Session,
     status: Optional[str] = None,
-    search: Optional[str] = None
+    search: Optional[str] = None,
+    org_id: Optional[str] = None,
 ) -> List[Dict[str, Any]]:
     """
-    Lists all accessible projects, ensuring legacy companies are represented.
+    Lists accessible projects within the caller's organization, ensuring legacy companies are represented.
     Optimized with batch counts and joined queries to eliminate N+1 database queries.
     """
     from sqlalchemy import func
 
     # Auto-seed projects for any orphan companies
-    orphan_companies = (
+    orphan_query = (
         db.query(Company)
         .outerjoin(Project, Company.id == Project.company_id)
         .filter(Project.id.is_(None))
-        .all()
     )
+    if org_id:
+        orphan_query = orphan_query.filter(Company.org_id == org_id)
+    orphan_companies = orphan_query.all()
     if orphan_companies:
         for c in orphan_companies:
             get_or_create_project_for_company(db, c)
 
     query = db.query(Project, Company.name.label("comp_name")).join(Company, Project.company_id == Company.id)
+
+    if org_id:
+        query = query.filter(Project.org_id == org_id)
 
     if status and status.upper() != "ALL":
         query = query.filter(Project.status == status.upper())
@@ -167,6 +184,7 @@ def list_projects(
         la = latest_assessments.get(p.id)
         results.append({
             "id": p.id,
+            "org_id": p.org_id,
             "company_id": p.company_id,
             "name": p.name,
             "target_name": comp_name or p.target_system,
@@ -189,14 +207,21 @@ def list_projects(
     return results
 
 
-def get_project_by_id_or_company(db: Session, identifier: str) -> Optional[Project]:
-    """Resolves project by either project.id or company_id for robust URL compatibility."""
+def get_project_by_id_or_company(
+    db: Session,
+    identifier: str,
+    org_id: Optional[str] = None,
+) -> Optional[Project]:
+    """Resolves project by either project.id or company_id, enforcing optional org_id isolation."""
     project = db.query(Project).filter(Project.id == identifier).first()
     if not project:
-        # Try resolving by company_id
         company = db.query(Company).filter(Company.id == identifier).first()
         if company:
+            if org_id and (company.org_id or DEFAULT_ORG_ID) != org_id:
+                raise PermissionError(f"Cross-organization access denied for '{identifier}'.")
             project = get_or_create_project_for_company(db, company)
+    if project and org_id and (project.org_id or DEFAULT_ORG_ID) != org_id:
+        raise PermissionError(f"Cross-organization access denied for '{identifier}'.")
     return project
 
 

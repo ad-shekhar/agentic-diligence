@@ -102,7 +102,8 @@ def process_otlp_http_bytes(
     db: Optional[Session],
     raw_bytes: bytes,
     content_type: str = "application/json",
-    company_id: Optional[str] = None
+    company_id: Optional[str] = None,
+    org_id: Optional[str] = None,
 ) -> IngestionResult:
     """
     Ingests and normalizes an OTLP HTTP request from exact raw bytes.
@@ -218,10 +219,19 @@ def process_otlp_http_bytes(
     if db:
         # Resolve company_id if not explicitly provided
         effective_company_id = company_id
+        effective_org_id = org_id or "org-default"
         if not effective_company_id:
-            first_company = db.query(Company).first()
+            q = db.query(Company)
+            if org_id:
+                q = q.filter(Company.org_id == org_id)
+            first_company = q.first()
             if first_company:
                 effective_company_id = first_company.id
+                effective_org_id = first_company.org_id or effective_org_id
+        else:
+            comp_row = db.query(Company).filter(Company.id == effective_company_id).first()
+            if comp_row:
+                effective_org_id = comp_row.org_id or effective_org_id
 
         for tid, n_spans in trace_groups.items():
             start_times = [s.start_time for s in n_spans]
@@ -244,6 +254,7 @@ def process_otlp_http_bytes(
             else:
                 trace_obj = Trace(
                     id=tid,
+                    org_id=effective_org_id,
                     company_id=effective_company_id or "default_target",
                     name=n_spans[0].name if n_spans else "agent_workflow",
                     start_time=trace_start,
@@ -310,6 +321,7 @@ def process_otlp_http_bytes(
 
         # Record Payload Provenance
         prov_record = PayloadProvenance(
+            org_id=effective_org_id,
             payload_hash=payload_hash,
             company_id=effective_company_id,
             content_type=content_type,

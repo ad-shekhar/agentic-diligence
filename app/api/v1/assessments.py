@@ -7,16 +7,19 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.analysis.comparison import compare_diligence_targets
-from app.api.v1.shared import resolve_company_id
+from app.api.v1.shared import resolve_scoped_company_id, resolve_scoped_project
 from app.assessment.orchestrator import (
     AssessmentOrchestrator,
     get_assessment_details,
     list_project_assessments,
     list_project_findings,
 )
+from app.db.models import Assessment
 from app.db.session import get_db
 from app.ingestion.synthetic import generate_synthetic_scenario
 from app.reporting.builder import build_due_diligence_report
+from app.security.audit import record_audit_log
+from app.security.auth import AuthenticatedContext, Role, require_roles
 
 router = APIRouter(tags=["assessments"])
 
@@ -31,22 +34,32 @@ class AssessmentRunRequest(BaseModel):
 def run_project_assessment_route(
     project_id: str,
     payload: Optional[AssessmentRunRequest] = Body(None),
+    ctx: AuthenticatedContext = Depends(require_roles(Role.ADMIN, Role.AUDITOR)),
     db: Session = Depends(get_db),
 ):
     """
     Executes a comprehensive diligence assessment run across analytical engines.
     Isolates engine failures, extracts structured findings, and records execution audit trail.
     """
+    project = resolve_scoped_project(db, project_id, ctx)
     selected_engines = payload.selected_engines if payload else None
     trigger_type = payload.trigger_type if payload and payload.trigger_type else "MANUAL"
     config = payload.config if payload else None
     try:
         assessment = AssessmentOrchestrator.execute_assessment(
             db=db,
-            project_identifier=project_id,
+            project_identifier=project.id,
             selected_engines=selected_engines,
             trigger_type=trigger_type,
             config=config,
+        )
+        record_audit_log(
+            db,
+            ctx,
+            action="ASSESSMENT_RUN",
+            resource_type="assessment",
+            resource_id=assessment.id,
+            details={"project_id": project.id, "status": assessment.status},
         )
         return get_assessment_details(db, assessment.id)
     except ValueError as e:
@@ -56,14 +69,28 @@ def run_project_assessment_route(
 
 
 @router.get("/projects/{project_id}/assessments")
-def list_project_assessments_route(project_id: str, db: Session = Depends(get_db)):
+def list_project_assessments_route(
+    project_id: str,
+    ctx: AuthenticatedContext = Depends(require_roles(Role.ADMIN, Role.AUDITOR, Role.VIEWER)),
+    db: Session = Depends(get_db),
+):
     """Lists historical assessment execution runs for a project."""
-    return list_project_assessments(db, project_id)
+    project = resolve_scoped_project(db, project_id, ctx)
+    return list_project_assessments(db, project.id)
 
 
 @router.get("/assessments/{assessment_id}")
-def get_assessment_details_route(assessment_id: str, db: Session = Depends(get_db)):
+def get_assessment_details_route(
+    assessment_id: str,
+    ctx: AuthenticatedContext = Depends(require_roles(Role.ADMIN, Role.AUDITOR, Role.VIEWER)),
+    db: Session = Depends(get_db),
+):
     """Retrieves full details for a specific assessment run, including engine executions and findings."""
+    ass = db.query(Assessment).filter(Assessment.id == assessment_id).first()
+    if not ass:
+        raise HTTPException(status_code=404, detail=f"Assessment '{assessment_id}' not found.")
+    if not ctx.can_access_org(ass.org_id):
+        raise HTTPException(status_code=403, detail="Forbidden: Assessment belongs to another organization.")
     details = get_assessment_details(db, assessment_id)
     if not details:
         raise HTTPException(status_code=404, detail=f"Assessment '{assessment_id}' not found.")
@@ -75,16 +102,19 @@ def list_project_findings_route(
     project_id: str,
     severity: Optional[str] = Query(None),
     engine_key: Optional[str] = Query(None),
+    ctx: AuthenticatedContext = Depends(require_roles(Role.ADMIN, Role.AUDITOR, Role.VIEWER)),
     db: Session = Depends(get_db),
 ):
     """Lists findings across assessments for a project with optional severity and engine filters."""
-    return list_project_findings(db, project_id, severity=severity, engine_key=engine_key)
+    project = resolve_scoped_project(db, project_id, ctx)
+    return list_project_findings(db, project.id, severity=severity, engine_key=engine_key)
 
 
 @router.get("/scenarios/{scenario_name}/run")
 def run_benchmark_scenario(
     scenario_name: str = "scenario_a",
     sample_size: int = 500,
+    _ctx: AuthenticatedContext = Depends(require_roles(Role.ADMIN, Role.AUDITOR)),
     db: Session = Depends(get_db),
 ):
     """Runs benchmark scenario and generates standardized diligence package immediately."""
@@ -104,6 +134,7 @@ def compare_companies_endpoint(
     company_b_id: Optional[str] = Query(None),
     target_a: Optional[str] = Query(None),
     target_b: Optional[str] = Query(None),
+    ctx: AuthenticatedContext = Depends(require_roles(Role.ADMIN, Role.AUDITOR, Role.VIEWER)),
     db: Session = Depends(get_db),
 ):
     """Generates side-by-side comparative technical diligence matrix between two targets."""
@@ -115,8 +146,8 @@ def compare_companies_endpoint(
                 status_code=400,
                 detail="Both targets are required for comparison (e.g. target_a and target_b or company_a_id and company_b_id).",
             )
-        resolved_a = resolve_company_id(db, id_a)
-        resolved_b = resolve_company_id(db, id_b)
+        resolved_a = resolve_scoped_company_id(db, id_a, ctx)
+        resolved_b = resolve_scoped_company_id(db, id_b, ctx)
         return compare_diligence_targets(db, resolved_a, resolved_b)
     except HTTPException:
         raise
@@ -126,7 +157,9 @@ def compare_companies_endpoint(
 
 @router.post("/comparison/scenarios")
 def compare_scenarios_endpoint(
-    payload: Dict[str, Any] = Body(...), db: Session = Depends(get_db)
+    payload: Dict[str, Any] = Body(...),
+    _ctx: AuthenticatedContext = Depends(require_roles(Role.ADMIN, Role.AUDITOR)),
+    db: Session = Depends(get_db),
 ):
     """
     Runs two synthetic benchmark scenarios and compares them side-by-side.

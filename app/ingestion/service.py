@@ -31,14 +31,15 @@ def ingest_project_telemetry(
     db: Session,
     project_identifier: str,
     raw_bytes: bytes,
-    filename: Optional[str] = None
+    filename: Optional[str] = None,
+    org_id: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Ingests telemetry payload file or bytes into a diligence project scope.
     Computes pre-parsing SHA-256 fingerprint, performs duplicate detection,
     normalizes spans against GenAI conventions, and logs IngestionJob record.
     """
-    project = get_project_by_id_or_company(db, project_identifier)
+    project = get_project_by_id_or_company(db, project_identifier, org_id=org_id)
     if not project:
         raise ValueError(f"Project '{project_identifier}' not found.")
 
@@ -63,6 +64,7 @@ def ingest_project_telemetry(
     )
     if existing_prov:
         job = IngestionJob(
+            org_id=project.org_id,
             project_id=project.id,
             company_id=company_id,
             filename=clean_filename,
@@ -102,6 +104,7 @@ def ingest_project_telemetry(
                 payload_dict = {"spans": payload_dict}
     except Exception as e:
         job = IngestionJob(
+            org_id=project.org_id,
             project_id=project.id,
             company_id=company_id,
             filename=clean_filename,
@@ -127,6 +130,7 @@ def ingest_project_telemetry(
 
         # Record IngestionJob
         job = IngestionJob(
+            org_id=project.org_id,
             project_id=project.id,
             company_id=company_id,
             filename=clean_filename,
@@ -161,6 +165,7 @@ def ingest_project_telemetry(
     except Exception as e:
         db.rollback()
         job = IngestionJob(
+            org_id=project.org_id,
             project_id=project.id,
             company_id=company_id,
             filename=clean_filename,
@@ -175,9 +180,11 @@ def ingest_project_telemetry(
         raise ValueError(f"Telemetry normalization failed: {str(e)}")
 
 
-def list_project_ingestion_jobs(db: Session, project_identifier: str) -> List[Dict[str, Any]]:
+def list_project_ingestion_jobs(
+    db: Session, project_identifier: str, org_id: Optional[str] = None
+) -> List[Dict[str, Any]]:
     """Retrieves ingestion job history for a project."""
-    project = get_project_by_id_or_company(db, project_identifier)
+    project = get_project_by_id_or_company(db, project_identifier, org_id=org_id)
     if not project:
         return []
 
@@ -203,9 +210,11 @@ def list_project_ingestion_jobs(db: Session, project_identifier: str) -> List[Di
     ]
 
 
-def list_project_evidence_records(db: Session, project_identifier: str) -> Dict[str, Any]:
+def list_project_evidence_records(
+    db: Session, project_identifier: str, org_id: Optional[str] = None
+) -> Dict[str, Any]:
     """Retrieves evidence records and provenance digests for a project."""
-    project = get_project_by_id_or_company(db, project_identifier)
+    project = get_project_by_id_or_company(db, project_identifier, org_id=org_id)
     if not project:
         return {"total_spans": 0, "total_traces": 0, "provenance_digests": [], "evidence_records": []}
 

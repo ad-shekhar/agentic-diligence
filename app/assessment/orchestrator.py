@@ -245,6 +245,7 @@ class AssessmentOrchestrator:
 
         # 1. Initialize Assessment in RUNNING state
         assessment = Assessment(
+            org_id=project.org_id,
             project_id=project.id,
             company_id=company_id,
             name=f"Assessment - {datetime.now(timezone.utc).strftime('%b %d, %Y %H:%M')}",

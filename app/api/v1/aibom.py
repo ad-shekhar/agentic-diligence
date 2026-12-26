@@ -5,16 +5,21 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 import app.aibom.generator as aibom_generator
-from app.api.v1.shared import ensure_acmeai_sample_company_id, resolve_company_id
+from app.api.v1.shared import ensure_acmeai_sample_company_id, resolve_scoped_company_id
 from app.db.session import get_db
+from app.security.auth import AuthenticatedContext, Role, require_roles
 
 router = APIRouter(tags=["aibom"])
 
 
 @router.get("/companies/{company_id}/aibom")
-def get_company_aibom(company_id: str, db: Session = Depends(get_db)):
+def get_company_aibom(
+    company_id: str,
+    ctx: AuthenticatedContext = Depends(require_roles(Role.ADMIN, Role.AUDITOR, Role.VIEWER)),
+    db: Session = Depends(get_db),
+):
     """Returns native AIBOM for a company."""
-    company_id = resolve_company_id(db, company_id)
+    company_id = resolve_scoped_company_id(db, company_id, ctx)
     return aibom_generator.generate_native_aibom(db, company_id)
 
 
@@ -22,11 +27,12 @@ def get_company_aibom(company_id: str, db: Session = Depends(get_db)):
 def get_cyclonedx_aibom(
     company_id: str,
     spec_version: str = Query("1.6", pattern="^(1.5|1.6)$"),
+    ctx: AuthenticatedContext = Depends(require_roles(Role.ADMIN, Role.AUDITOR, Role.VIEWER)),
     db: Session = Depends(get_db),
 ):
     """Exports CycloneDX 1.6 or 1.5-compatible AIBOM JSON with schema validation status."""
+    company_id = resolve_scoped_company_id(db, company_id, ctx)
     try:
-        company_id = resolve_company_id(db, company_id)
         native_bom = aibom_generator.generate_native_aibom(db, company_id)
         cdx = aibom_generator.export_cyclonedx_aibom(native_bom, spec_version=spec_version)
         is_valid, errors = aibom_generator.validate_cyclonedx_schema(cdx, spec_version=spec_version)

@@ -1,6 +1,6 @@
 import os
 from contextlib import asynccontextmanager
-from fastapi import Depends, FastAPI, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -8,10 +8,13 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
 from app.api.routes import router
+from app.api.v1.shared import resolve_scoped_company_id
 from app.config import settings
 from app.db.session import get_db, init_db
 from app.ingestion.compatibility import get_compatibility_matrix
 from app.ingestion.otlp_handler import IngestionError, process_otlp_http_bytes
+from app.security.audit import record_audit_log
+from app.security.auth import AuthenticatedContext, Role, require_roles
 
 
 @asynccontextmanager
@@ -51,7 +54,11 @@ app.include_router(router)
 
 
 @app.post("/v1/traces")
-async def otlp_traces_endpoint(request: Request, db: Session = Depends(get_db)):
+async def otlp_traces_endpoint(
+    request: Request,
+    ctx: AuthenticatedContext = Depends(require_roles(Role.ADMIN, Role.AUDITOR, Role.INGEST_KEY)),
+    db: Session = Depends(get_db),
+):
     """
     Standard OpenTelemetry OTLP HTTP/JSON trace ingestion endpoint.
     Computes cryptographic SHA-256 digest of exact raw payload bytes before normalization.
@@ -59,8 +66,28 @@ async def otlp_traces_endpoint(request: Request, db: Session = Depends(get_db)):
     raw_bytes = await request.body()
     content_type = request.headers.get("content-type", "application/json")
     company_id = request.headers.get("x-company-id") or request.query_params.get("company_id")
+    if company_id:
+        try:
+            company_id = resolve_scoped_company_id(db, company_id, ctx)
+        except HTTPException as exc:
+            return JSONResponse(status_code=exc.status_code, content={"error": exc.detail, "status": "FAILED"})
     try:
-        res = process_otlp_http_bytes(db, raw_bytes, content_type=content_type, company_id=company_id)
+        res = process_otlp_http_bytes(
+            db,
+            raw_bytes,
+            content_type=content_type,
+            company_id=company_id,
+            org_id=ctx.org_id,
+        )
+        record_audit_log(
+            db,
+            ctx,
+            action="INGEST_TELEMETRY",
+            resource_type="payload_provenance",
+            resource_id=str(company_id or (res.trace_ids[0] if res.trace_ids else "otlp")),
+            payload_sha256=res.payload_hash,
+            details={"traces_count": res.traces_count, "spans_count": res.spans_count},
+        )
         return JSONResponse(status_code=200, content=res.to_dict())
     except IngestionError as ie:
         return JSONResponse(status_code=ie.status_code, content={"error": ie.message, "status": "FAILED"})

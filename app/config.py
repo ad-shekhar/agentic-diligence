@@ -11,6 +11,9 @@ class Settings(BaseSettings):
     # Database
     DATABASE_URL: str = os.getenv("DATABASE_URL", "sqlite:///./agentic_diligence.db")
     
+    # Security & Multi-Tenancy RBAC (default False preserves local dev; set AUTH_REQUIRED=true in production)
+    AUTH_REQUIRED: bool = False
+    
     # External Optional Demo Media URLs (keeps repo binary-free)
     DEMO_VIDEO_URL: Optional[str] = None
     DEMO_AUDIO_URL: Optional[str] = None

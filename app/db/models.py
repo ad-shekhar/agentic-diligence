@@ -1,12 +1,14 @@
 import uuid
 from datetime import datetime, timezone
 from sqlalchemy import (
-    Column, String, Text, Float, Integer, Boolean, DateTime, ForeignKey, Enum as SQLEnum, JSON, Index
+    Column, String, Text, Float, Integer, Boolean, DateTime, ForeignKey, Enum as SQLEnum, JSON, Index, event
 )
 from sqlalchemy.orm import relationship
 import enum
 
 from app.db.session import Base
+
+DEFAULT_ORG_ID = "org-default"
 
 def generate_uuid():
     return str(uuid.uuid4())
@@ -46,6 +48,21 @@ class InterventionDetectionMethod(str, enum.Enum):
     APPLICATION_EVENT = "APPLICATION_EVENT"
     INFERRED_HEURISTIC_LATENCY = "INFERRED_HEURISTIC_LATENCY"
 
+class Organization(Base):
+    """Top-level multi-tenant organization boundary."""
+
+    __tablename__ = "organizations"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    name = Column(String(255), nullable=False)
+    slug = Column(String(128), nullable=False, unique=True, index=True)
+    created_at = Column(DateTime, default=utc_now, nullable=False)
+
+    companies = relationship("Company", back_populates="organization")
+    projects = relationship("Project", back_populates="organization")
+    api_keys = relationship("TenantApiKey", back_populates="organization")
+
+
 class Tenant(Base):
     __tablename__ = "tenants"
     
@@ -60,11 +77,13 @@ class Company(Base):
     __tablename__ = "companies"
     
     id = Column(String(36), primary_key=True, default=generate_uuid)
+    org_id = Column(String(36), ForeignKey("organizations.id"), nullable=False, default=DEFAULT_ORG_ID, index=True)
     tenant_id = Column(String(36), ForeignKey("tenants.id"), nullable=False)
     name = Column(String(255), nullable=False)
     domain = Column(String(255), nullable=True)
     created_at = Column(DateTime, default=utc_now)
     
+    organization = relationship("Organization", back_populates="companies")
     tenant = relationship("Tenant", back_populates="companies")
     agents = relationship("Agent", back_populates="company", cascade="all, delete-orphan")
     workflows = relationship("Workflow", back_populates="company", cascade="all, delete-orphan")
@@ -138,6 +157,7 @@ class Trace(Base):
     __tablename__ = "traces"
     
     id = Column(String(36), primary_key=True, default=generate_uuid)
+    org_id = Column(String(36), ForeignKey("organizations.id"), nullable=False, default=DEFAULT_ORG_ID, index=True)
     company_id = Column(String(36), ForeignKey("companies.id"), nullable=False)
     workflow_id = Column(String(36), ForeignKey("workflows.id"), nullable=True)
     name = Column(String(255), nullable=False)
@@ -227,6 +247,7 @@ class Claim(Base):
     __tablename__ = "claims"
     
     id = Column(String(36), primary_key=True, default=generate_uuid)
+    org_id = Column(String(36), ForeignKey("organizations.id"), nullable=False, default=DEFAULT_ORG_ID, index=True)
     company_id = Column(String(36), ForeignKey("companies.id"), nullable=False)
     category = Column(String(100), nullable=False) # autonomy, economics, dependency, evaluation
     claim_text = Column(Text, nullable=False)
@@ -279,6 +300,7 @@ class Report(Base):
     __tablename__ = "reports"
     
     id = Column(String(36), primary_key=True, default=generate_uuid)
+    org_id = Column(String(36), ForeignKey("organizations.id"), nullable=False, default=DEFAULT_ORG_ID, index=True)
     company_id = Column(String(36), ForeignKey("companies.id"), nullable=False)
     assessment_id = Column(String(36), ForeignKey("assessments.id"), nullable=True)
     title = Column(String(255), nullable=False)
@@ -298,6 +320,7 @@ class PayloadProvenance(Base):
     __tablename__ = "payload_provenance"
 
     id = Column(String(36), primary_key=True, default=generate_uuid)
+    org_id = Column(String(36), ForeignKey("organizations.id"), nullable=False, default=DEFAULT_ORG_ID, index=True)
     payload_hash = Column(String(64), nullable=False, index=True)
     company_id = Column(String(36), nullable=True, index=True)
     content_type = Column(String(100), nullable=False, default="application/json")
@@ -321,15 +344,18 @@ class TenantApiKey(Base):
     id = Column(String(36), primary_key=True, default=generate_uuid)
     key_hash = Column(String(64), nullable=False, unique=True, index=True)
     key_prefix = Column(String(16), nullable=False, index=True)
+    org_id = Column(String(36), ForeignKey("organizations.id"), nullable=False, default=DEFAULT_ORG_ID, index=True)
     tenant_id = Column(String(36), ForeignKey("tenants.id"), nullable=False, index=True)
     company_id = Column(String(36), ForeignKey("companies.id"), nullable=True, index=True)
     name = Column(String(255), nullable=False, default="Default API Key")
+    role = Column(String(32), nullable=False, default="Admin", index=True)
     is_active = Column(Boolean, default=True, nullable=False)
     allowed_scopes = Column(String(255), default="evidence:read,evidence:write", nullable=False)
     created_at = Column(DateTime, default=utc_now, nullable=False)
     expires_at = Column(DateTime, nullable=True)
     last_used_at = Column(DateTime, nullable=True)
 
+    organization = relationship("Organization", back_populates="api_keys")
     tenant = relationship("Tenant", back_populates="api_keys")
     company = relationship("Company", back_populates="api_keys")
 
@@ -418,6 +444,7 @@ class Project(Base):
     __tablename__ = "projects"
 
     id = Column(String(36), primary_key=True, default=generate_uuid)
+    org_id = Column(String(36), ForeignKey("organizations.id"), nullable=False, default=DEFAULT_ORG_ID, index=True)
     tenant_id = Column(String(36), ForeignKey("tenants.id"), nullable=False, index=True)
     company_id = Column(String(36), ForeignKey("companies.id"), nullable=False, index=True)
     name = Column(String(255), nullable=False)
@@ -431,6 +458,7 @@ class Project(Base):
     created_at = Column(DateTime, default=utc_now, nullable=False)
     updated_at = Column(DateTime, default=utc_now, onupdate=utc_now, nullable=False)
 
+    organization = relationship("Organization", back_populates="projects")
     tenant = relationship("Tenant", backref="projects")
     company = relationship("Company", backref="projects")
     assessments = relationship("Assessment", back_populates="project", cascade="all, delete-orphan")
@@ -462,6 +490,7 @@ class Assessment(Base):
     __tablename__ = "assessments"
 
     id = Column(String(36), primary_key=True, default=generate_uuid)
+    org_id = Column(String(36), ForeignKey("organizations.id"), nullable=False, default=DEFAULT_ORG_ID, index=True)
     project_id = Column(String(36), ForeignKey("projects.id"), nullable=False, index=True)
     company_id = Column(String(36), ForeignKey("companies.id"), nullable=False, index=True)
     name = Column(String(255), nullable=True, default="Comprehensive Diligence Assessment")
@@ -534,6 +563,7 @@ class IngestionJob(Base):
     __tablename__ = "ingestion_jobs"
 
     id = Column(String(36), primary_key=True, default=generate_uuid)
+    org_id = Column(String(36), ForeignKey("organizations.id"), nullable=False, default=DEFAULT_ORG_ID, index=True)
     project_id = Column(String(36), ForeignKey("projects.id"), nullable=True, index=True)
     company_id = Column(String(36), ForeignKey("companies.id"), nullable=False, index=True)
     filename = Column(String(255), nullable=True)
@@ -548,6 +578,36 @@ class IngestionJob(Base):
 
     project = relationship("Project", back_populates="ingestion_jobs")
     company = relationship("Company", backref="ingestion_jobs")
+
+
+class AuditLog(Base):
+    """
+    Append-only immutable security and compliance audit trail.
+    Updates and deletes are blocked at the ORM event layer.
+    """
+
+    __tablename__ = "audit_logs"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    org_id = Column(String(36), ForeignKey("organizations.id"), nullable=False, default=DEFAULT_ORG_ID, index=True)
+    actor_id = Column(String(128), nullable=False, index=True)
+    role = Column(String(32), nullable=False)
+    action = Column(String(100), nullable=False, index=True)
+    resource_type = Column(String(64), nullable=False)
+    resource_id = Column(String(128), nullable=False, index=True)
+    payload_sha256 = Column(String(64), nullable=True)
+    details_json = Column(JSON, nullable=True)
+    timestamp = Column(DateTime, default=utc_now, nullable=False, index=True)
+
+
+@event.listens_for(AuditLog, "before_update")
+def _prevent_audit_log_update(_mapper, _connection, _target):
+    raise ValueError("AuditLog entries are append-only and cannot be modified.")
+
+
+@event.listens_for(AuditLog, "before_delete")
+def _prevent_audit_log_delete(_mapper, _connection, _target):
+    raise ValueError("AuditLog entries are append-only and cannot be deleted.")
 
 
 

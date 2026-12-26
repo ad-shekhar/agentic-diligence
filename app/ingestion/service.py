@@ -5,7 +5,6 @@ Provides secure file ingestion, drag-and-drop batch processing,
 duplicate payload detection, and persistent IngestionJob history.
 """
 
-import hashlib
 import json
 import os
 import re
@@ -13,8 +12,9 @@ from typing import Dict, Any, List, Optional
 from sqlalchemy.orm import Session
 from sqlalchemy import desc
 
-from app.db.models import IngestionJob, PayloadProvenance
+from app.db.models import IngestionJob, PayloadProvenance, utc_now
 from app.ingestion.otlp_handler import process_otlp_http_bytes
+from app.ingestion.redaction import compute_raw_payload_sha256, sanitize_for_logging
 from app.projects.service import log_project_activity, get_project_by_id_or_company
 
 MAX_FILE_SIZE_BYTES = 25 * 1024 * 1024  # 25 MB max batch upload
@@ -53,8 +53,8 @@ def ingest_project_telemetry(
     if file_size > MAX_FILE_SIZE_BYTES:
         raise ValueError(f"Payload exceeds maximum allowable size of {MAX_FILE_SIZE_BYTES // (1024*1024)} MB.")
 
-    # 1. Pre-parsing SHA-256 Provenance Fingerprint
-    payload_hash = hashlib.sha256(raw_bytes).hexdigest()
+    # 1. Pre-parsing & Pre-redaction SHA-256 Provenance Fingerprint
+    payload_hash = compute_raw_payload_sha256(raw_bytes)
 
     # 2. Check for duplicate payload within company scope
     existing_prov = (
@@ -83,8 +83,10 @@ def ingest_project_telemetry(
             "status": "DUPLICATE",
             "message": "Payload previously ingested. Duplicate spans preserved.",
             "payload_hash": payload_hash,
+            "raw_payload_sha256": payload_hash,
             "traces_count": job.traces_count,
             "spans_count": job.spans_count,
+            "redaction_summary": {"redacted_field_count": 0, "redaction_categories": []},
         }
 
     # 3. Parse JSON / JSONL
@@ -103,6 +105,7 @@ def ingest_project_telemetry(
             if isinstance(payload_dict, list):
                 payload_dict = {"spans": payload_dict}
     except Exception as e:
+        safe_err = sanitize_for_logging(str(e))
         job = IngestionJob(
             org_id=project.org_id,
             project_id=project.id,
@@ -112,21 +115,26 @@ def ingest_project_telemetry(
             format="unknown",
             payload_hash=payload_hash,
             status="FAILED",
-            error_message=f"JSON deserialization failed: {str(e)}",
+            error_message=f"JSON deserialization failed: {safe_err}",
+            completed_at=utc_now(),
         )
         db.add(job)
         db.commit()
-        raise ValueError(f"Malformed JSON telemetry file: {str(e)}")
+        raise ValueError(f"Malformed JSON telemetry file: {safe_err}")
 
-    # 4. Ingest spans into database
+    # 4. Ingest spans into database (otlp_handler handles PII/secret redaction BEFORE storage)
     try:
         ingest_bytes = raw_bytes if (isinstance(payload_dict, dict) and not clean_filename.endswith(".jsonl")) else json.dumps(payload_dict).encode("utf-8")
         result = process_otlp_http_bytes(
             db=db,
             raw_bytes=ingest_bytes,
             content_type="application/json",
-            company_id=company_id
+            company_id=company_id,
+            org_id=project.org_id,
+            raw_payload_hash_override=payload_hash,
         )
+
+        red_summary = result.redaction_summary or {"redacted_field_count": 0, "redaction_categories": []}
 
         # Record IngestionJob
         job = IngestionJob(
@@ -140,7 +148,10 @@ def ingest_project_telemetry(
             status=result.status,
             traces_count=result.traces_count,
             spans_count=result.spans_count,
-            error_message="; ".join(result.errors) if result.errors else None
+            redacted_field_count=int(red_summary.get("redacted_field_count", 0)),
+            redaction_categories=list(red_summary.get("redaction_categories", [])),
+            error_message="; ".join(result.errors) if result.errors else None,
+            completed_at=utc_now(),
         )
         db.add(job)
 
@@ -150,7 +161,12 @@ def ingest_project_telemetry(
             project.id,
             activity_type="TELEMETRY_INGESTED",
             description=f"Ingested {result.spans_count} spans across {result.traces_count} traces from '{clean_filename}' (SHA-256: {payload_hash[:8]}...).",
-            metadata_json={"payload_hash": payload_hash, "spans_count": result.spans_count, "traces_count": result.traces_count}
+            metadata_json={
+                "payload_hash": payload_hash,
+                "spans_count": result.spans_count,
+                "traces_count": result.traces_count,
+                "redacted_field_count": red_summary.get("redacted_field_count", 0),
+            },
         )
         db.commit()
 
@@ -158,11 +174,14 @@ def ingest_project_telemetry(
             "job_id": job.id,
             "status": result.status,
             "payload_hash": payload_hash,
+            "raw_payload_sha256": payload_hash,
             "traces_count": result.traces_count,
             "spans_count": result.spans_count,
             "trace_ids": result.trace_ids,
+            "redaction_summary": red_summary,
         }
     except Exception as e:
+        safe_err = sanitize_for_logging(str(e))
         db.rollback()
         job = IngestionJob(
             org_id=project.org_id,
@@ -173,11 +192,37 @@ def ingest_project_telemetry(
             format="otlp_json",
             payload_hash=payload_hash,
             status="FAILED",
-            error_message=str(e),
+            error_message=safe_err,
+            completed_at=utc_now(),
         )
         db.add(job)
         db.commit()
-        raise ValueError(f"Telemetry normalization failed: {str(e)}")
+        raise ValueError(f"Telemetry normalization failed: {safe_err}")
+
+
+def _serialize_ingestion_job(j: IngestionJob) -> Dict[str, Any]:
+    return {
+        "id": j.id,
+        "job_id": j.id,
+        "org_id": j.org_id,
+        "project_id": j.project_id,
+        "company_id": j.company_id,
+        "filename": j.filename,
+        "file_size_bytes": j.file_size_bytes,
+        "format": j.format,
+        "payload_hash": j.payload_hash,
+        "raw_payload_sha256": j.payload_hash,
+        "status": j.status,
+        "traces_count": j.traces_count,
+        "spans_count": j.spans_count,
+        "redaction_summary": {
+            "redacted_field_count": j.redacted_field_count or 0,
+            "redaction_categories": j.redaction_categories or [],
+        },
+        "error_message": j.error_message,
+        "created_at": j.created_at.isoformat() if j.created_at else None,
+        "completed_at": j.completed_at.isoformat() if j.completed_at else None,
+    }
 
 
 def list_project_ingestion_jobs(
@@ -194,20 +239,19 @@ def list_project_ingestion_jobs(
         .order_by(desc(IngestionJob.created_at))
         .all()
     )
-    return [
-        {
-            "id": j.id,
-            "filename": j.filename,
-            "file_size_bytes": j.file_size_bytes,
-            "payload_hash": j.payload_hash,
-            "status": j.status,
-            "traces_count": j.traces_count,
-            "spans_count": j.spans_count,
-            "error_message": j.error_message,
-            "created_at": j.created_at.isoformat() if j.created_at else None,
-        }
-        for j in jobs
-    ]
+    return [_serialize_ingestion_job(j) for j in jobs]
+
+
+def get_ingestion_job_status(
+    db: Session, job_id: str, org_id: Optional[str] = None
+) -> Optional[Dict[str, Any]]:
+    """Retrieves a single IngestionJob status record enforcing `org_id` isolation."""
+    job = db.query(IngestionJob).filter(IngestionJob.id == job_id).first()
+    if not job:
+        return None
+    if org_id and job.org_id != org_id:
+        raise PermissionError(f"Forbidden: Ingestion job '{job_id}' belongs to another organization.")
+    return _serialize_ingestion_job(job)
 
 
 def list_project_evidence_records(

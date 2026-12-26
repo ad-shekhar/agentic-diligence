@@ -329,6 +329,8 @@ class PayloadProvenance(Base):
     normalization_version = Column(String(50), nullable=False, default="v1.28.0")
     trace_count = Column(Integer, default=0)
     span_count = Column(Integer, default=0)
+    redacted_field_count = Column(Integer, default=0, nullable=False)
+    redaction_categories = Column(JSON, nullable=True)
     status = Column(String(50), nullable=False, default="SUCCESS") # SUCCESS, PARTIAL, FAILED
     error_message = Column(Text, nullable=True)
     received_at = Column(DateTime, default=utc_now)
@@ -573,7 +575,10 @@ class IngestionJob(Base):
     status = Column(String(50), default="PROCESSING", nullable=False)  # SUCCESS, FAILED, PARTIAL, DUPLICATE
     traces_count = Column(Integer, default=0)
     spans_count = Column(Integer, default=0)
+    redacted_field_count = Column(Integer, default=0, nullable=False)
+    redaction_categories = Column(JSON, nullable=True)
     error_message = Column(Text, nullable=True)
+    completed_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=utc_now, nullable=False)
 
     project = relationship("Project", back_populates="ingestion_jobs")

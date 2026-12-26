@@ -1,11 +1,19 @@
-import hashlib
 import json
 import logging
 from datetime import datetime, timezone
-from typing import Any, Dict, Tuple
+from typing import Any, Dict, Optional, Tuple
 from sqlalchemy.orm import Session
 
-from app.db.models import Trace, Span, CostEvent, CostStatus, InterventionDetectionMethod
+from app.db.models import (
+    DEFAULT_ORG_ID,
+    Company,
+    CostEvent,
+    CostStatus,
+    InterventionDetectionMethod,
+    Span,
+    Trace,
+)
+from app.ingestion.redaction import compute_raw_payload_sha256, redact_payload_dict
 from app.config import settings
 
 logger = logging.getLogger(__name__)
@@ -56,49 +64,66 @@ def compute_span_cost(provider: str, model: str, prompt_tokens: int, completion_
     cost = (prompt_tokens / 1000.0 * p_cost) + (completion_tokens / 1000.0 * c_cost)
     return cost, CostStatus.MEASURED
 
-def process_otlp_payload(db: Session, company_id: str, payload: Dict[str, Any]) -> Trace:
+def process_otlp_payload(
+    db: Session,
+    company_id: str,
+    payload: Dict[str, Any],
+    raw_payload_hash: Optional[str] = None,
+    org_id: Optional[str] = None,
+) -> Trace:
     """
-    Parses OTLP trace payload with robust exception handling and explicit provenance tracking.
+    Parses OTLP trace payload with pre-redaction SHA-256 provenance anchoring,
+    PII/secret redaction prior to storage, and explicit exception handling.
     """
-    trace_id = payload.get("trace_id") or payload.get("traceId")
-    spans_data = payload.get("spans", [])
-    
+    # Compute cryptographic SHA-256 provenance hash on canonical raw payload BEFORE redaction
+    payload_str = json.dumps(payload, sort_keys=True, default=str)
+    prov_hash = raw_payload_hash or compute_raw_payload_sha256(payload_str.encode("utf-8"))
+
+    scrubbed_payload, redaction_summary = redact_payload_dict(payload)
+    trace_id = scrubbed_payload.get("trace_id") or scrubbed_payload.get("traceId")
+    spans_data = scrubbed_payload.get("spans", [])
+
     if not trace_id or not isinstance(spans_data, list) or len(spans_data) == 0:
         raise ValueError("Invalid OTLP payload: missing or malformed trace_id or spans list")
-        
-    # Calculate cryptographic SHA-256 provenance hash of the raw payload
-    payload_str = json.dumps(payload, sort_keys=True, default=str)
-    prov_hash = hashlib.sha256(payload_str.encode('utf-8')).hexdigest()
-    
+
+    effective_org_id = org_id or DEFAULT_ORG_ID
+    comp_row = db.query(Company).filter(Company.id == company_id).first()
+    if comp_row and comp_row.org_id:
+        effective_org_id = comp_row.org_id
+
     start_times = []
     end_times = []
-    
+
     for s in spans_data:
         try:
             start_times.append(parse_iso_datetime(s.get("start_time") or s.get("startTime")))
             end_times.append(parse_iso_datetime(s.get("end_time") or s.get("endTime")))
         except (TypeError, ValueError, AttributeError) as exc:
             logger.debug("Could not extract span timestamps (%s); falling back to current UTC window", exc)
-            
+
     if not start_times:
         now_dt = datetime.now(timezone.utc).replace(tzinfo=None)
         start_times = [now_dt]
         end_times = [now_dt]
-        
+
     trace_start = min(start_times)
     trace_end = max(end_times)
     duration_ms = max(0.0, (trace_end - trace_start).total_seconds() * 1000.0)
-    
-    trace_name = payload.get("name", spans_data[0].get("name", "agent_workflow") if spans_data else "agent_workflow")
-    
+
+    trace_name = scrubbed_payload.get(
+        "name",
+        spans_data[0].get("name", "agent_workflow") if spans_data else "agent_workflow",
+    )
+
     trace = Trace(
         id=trace_id,
+        org_id=effective_org_id,
         company_id=company_id,
         name=trace_name,
         start_time=trace_start,
         end_time=trace_end,
         duration_ms=duration_ms,
-        status_code=payload.get("status_code", "OK"),
+        status_code=scrubbed_payload.get("status_code", "OK"),
         has_human_intervention=False,
         total_cost=0.0,
         has_unpriced_model=False,
@@ -235,6 +260,7 @@ def process_otlp_payload(db: Session, company_id: str, payload: Dict[str, Any]) 
     trace.has_human_intervention = has_human
     trace.total_cost = total_trace_cost
     trace.has_unpriced_model = has_unpriced
-    
+    trace._redaction_summary = redaction_summary.to_dict()  # transient metadata for callers
+
     db.commit()
     return trace

@@ -128,12 +128,14 @@ class IngestionReceipt:
     trace_ids: List[str]
     errors: List[str]
     envelope: ProvenanceEnvelope
+    redaction_summary: Optional[Dict[str, Any]] = None
 
     def to_dict(self) -> Dict[str, Any]:
         return {
             "status": self.status,
             "source_type": self.source_type.value,
             "payload_hash": self.payload_hash,
+            "raw_payload_sha256": self.payload_hash,
             "byte_size": self.byte_size,
             "total_spans_ingested": self.total_spans_ingested,
             "duplicates_detected": self.duplicates_detected,
@@ -141,6 +143,10 @@ class IngestionReceipt:
             "trace_ids": list(self.trace_ids),
             "errors": list(self.errors),
             "envelope": self.envelope.to_dict(),
+            "redaction_summary": self.redaction_summary or {
+                "redacted_field_count": 0,
+                "redaction_categories": [],
+            },
         }
 
 
@@ -262,12 +268,17 @@ class UnifiedEvidenceRegistry:
             else:
                 raise IngestionError(f"Unsupported source type: {resolved_source_type}")
 
-            # 2. Parse and normalize
+            # 2. Compute raw pre-redaction SHA-256 anchor, redact PII/secrets BEFORE parsing/persistence
+            from app.ingestion.redaction import compute_raw_payload_sha256, redact_raw_json_bytes
+
+            raw_sha256 = provenance_hash or compute_raw_payload_sha256(raw_bytes)
+            sanitized_bytes, _, redaction_summary = redact_raw_json_bytes(raw_bytes)
+
             envelope, spans = adapter.parse_and_normalize(
-                raw_bytes=raw_bytes,
+                raw_bytes=sanitized_bytes,
                 content_type=content_type,
                 company_id=effective_company_id,
-                provenance_hash=provenance_hash,
+                provenance_hash=raw_sha256,
             )
 
             # Track envelope in memory
@@ -366,6 +377,8 @@ class UnifiedEvidenceRegistry:
                         normalization_version=spans[0].normalization_version if spans else "v1.28.0",
                         trace_count=len({s.trace_id for s in spans}),
                         span_count=len(spans),
+                        redacted_field_count=redaction_summary.redacted_field_count,
+                        redaction_categories=redaction_summary.redaction_categories,
                         status="SUCCESS",
                     )
                     db.add(prov_rec)
@@ -408,6 +421,7 @@ class UnifiedEvidenceRegistry:
                 trace_ids=sorted(list(trace_ids)),
                 errors=[],
                 envelope=envelope,
+                redaction_summary=redaction_summary.to_dict(),
             )
 
     def get_records(

@@ -134,5 +134,23 @@ def init_db():
                 if "engines_executed" not in cols_ass:
                     conn.execute(text("ALTER TABLE assessments ADD COLUMN engines_executed JSON"))
                 conn.commit()
+
+            cols_prov = [r[1] for r in conn.execute(text("PRAGMA table_info(payload_provenance)")).fetchall()]
+            if cols_prov:
+                if "redacted_field_count" not in cols_prov:
+                    conn.execute(text("ALTER TABLE payload_provenance ADD COLUMN redacted_field_count INTEGER NOT NULL DEFAULT 0"))
+                if "redaction_categories" not in cols_prov:
+                    conn.execute(text("ALTER TABLE payload_provenance ADD COLUMN redaction_categories JSON"))
+                conn.commit()
+
+            cols_jobs = [r[1] for r in conn.execute(text("PRAGMA table_info(ingestion_jobs)")).fetchall()]
+            if cols_jobs:
+                if "redacted_field_count" not in cols_jobs:
+                    conn.execute(text("ALTER TABLE ingestion_jobs ADD COLUMN redacted_field_count INTEGER NOT NULL DEFAULT 0"))
+                if "redaction_categories" not in cols_jobs:
+                    conn.execute(text("ALTER TABLE ingestion_jobs ADD COLUMN redaction_categories JSON"))
+                if "completed_at" not in cols_jobs:
+                    conn.execute(text("ALTER TABLE ingestion_jobs ADD COLUMN completed_at DATETIME"))
+                conn.commit()
         except SQLAlchemyError as exc:
             logger.warning("Database compatibility migration check failed: %s", exc)

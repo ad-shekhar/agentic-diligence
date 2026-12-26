@@ -1,6 +1,6 @@
 import os
 from contextlib import asynccontextmanager
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -10,11 +10,19 @@ from sqlalchemy.orm import Session
 from app.api.routes import router
 from app.api.v1.shared import resolve_scoped_company_id
 from app.config import settings
+from app.db.models import Company, Tenant
 from app.db.session import get_db, init_db
 from app.ingestion.compatibility import get_compatibility_matrix
-from app.ingestion.otlp_handler import IngestionError, process_otlp_http_bytes
+from app.ingestion.otlp_handler import (
+    MAX_PAYLOAD_SIZE_BYTES,
+    IngestionError,
+    process_otlp_http_bytes,
+)
+from app.ingestion.rate_limit import check_ingest_rate_limit
+from app.ingestion.redaction import sanitize_for_logging
+from app.ingestion.worker import default_ingestion_queue, should_process_async
 from app.security.audit import record_audit_log
-from app.security.auth import AuthenticatedContext, Role, require_roles
+from app.security.auth import AuthenticatedContext, Role, ensure_organization, require_roles
 
 
 @asynccontextmanager
@@ -56,13 +64,16 @@ app.include_router(router)
 @app.post("/v1/traces")
 async def otlp_traces_endpoint(
     request: Request,
+    background_tasks: BackgroundTasks,
     ctx: AuthenticatedContext = Depends(require_roles(Role.ADMIN, Role.AUDITOR, Role.INGEST_KEY)),
     db: Session = Depends(get_db),
 ):
     """
     Standard OpenTelemetry OTLP HTTP/JSON trace ingestion endpoint.
-    Computes cryptographic SHA-256 digest of exact raw payload bytes before normalization.
+    Enforces rate limiting, computes pre-redaction SHA-256 digest of exact raw payload bytes,
+    scrubs secrets/PII before storage, and routes large batches to async background processing (202).
     """
+    check_ingest_rate_limit(ctx)
     raw_bytes = await request.body()
     content_type = request.headers.get("content-type", "application/json")
     company_id = request.headers.get("x-company-id") or request.query_params.get("company_id")
@@ -71,6 +82,44 @@ async def otlp_traces_endpoint(
             company_id = resolve_scoped_company_id(db, company_id, ctx)
         except HTTPException as exc:
             return JSONResponse(status_code=exc.status_code, content={"error": exc.detail, "status": "FAILED"})
+
+    ct_clean = content_type.split(";")[0].strip().lower()
+    is_json_ct = ct_clean in ["application/json", "application/x-json", "text/json", ""]
+    if (
+        is_json_ct
+        and len(raw_bytes) <= MAX_PAYLOAD_SIZE_BYTES
+        and should_process_async(raw_bytes)
+    ):
+        effective_company_id = company_id
+        if not effective_company_id:
+            first_comp = db.query(Company).filter(Company.org_id == ctx.org_id).first()
+            if first_comp:
+                effective_company_id = first_comp.id
+            else:
+                ensure_organization(db, ctx.org_id)
+                t = Tenant(name=f"Default Tenant ({ctx.org_id})")
+                db.add(t)
+                db.flush()
+                c = Company(org_id=ctx.org_id, tenant_id=t.id, name="OTLP Ingestion Target")
+                db.add(c)
+                db.commit()
+                db.refresh(c)
+                effective_company_id = c.id
+
+        queued = default_ingestion_queue.enqueue_ingestion(
+            background_tasks=background_tasks,
+            engine=db.get_bind(),
+            db=db,
+            raw_bytes=raw_bytes,
+            content_type=content_type,
+            org_id=ctx.org_id,
+            company_id=effective_company_id,
+            project_id=None,
+            filename="otlp_traces.json",
+            actor_ctx=ctx,
+        )
+        return JSONResponse(status_code=202, content=queued)
+
     try:
         res = process_otlp_http_bytes(
             db,
@@ -79,6 +128,7 @@ async def otlp_traces_endpoint(
             company_id=company_id,
             org_id=ctx.org_id,
         )
+        red_summary = res.redaction_summary or {"redacted_field_count": 0, "redaction_categories": []}
         record_audit_log(
             db,
             ctx,
@@ -86,13 +136,23 @@ async def otlp_traces_endpoint(
             resource_type="payload_provenance",
             resource_id=str(company_id or (res.trace_ids[0] if res.trace_ids else "otlp")),
             payload_sha256=res.payload_hash,
-            details={"traces_count": res.traces_count, "spans_count": res.spans_count},
+            details={
+                "traces_count": res.traces_count,
+                "spans_count": res.spans_count,
+                "redacted_field_count": red_summary.get("redacted_field_count", 0),
+            },
         )
         return JSONResponse(status_code=200, content=res.to_dict())
     except IngestionError as ie:
-        return JSONResponse(status_code=ie.status_code, content={"error": ie.message, "status": "FAILED"})
+        return JSONResponse(
+            status_code=ie.status_code,
+            content={"error": sanitize_for_logging(ie.message), "status": "FAILED"},
+        )
     except Exception as exc:
-        return JSONResponse(status_code=500, content={"error": f"Internal ingestion error: {str(exc)}", "status": "FAILED"})
+        return JSONResponse(
+            status_code=500,
+            content={"error": f"Internal ingestion error: {sanitize_for_logging(str(exc))}", "status": "FAILED"},
+        )
 
 
 @app.get("/v1/compatibility")

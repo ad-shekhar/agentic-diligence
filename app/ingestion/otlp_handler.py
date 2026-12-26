@@ -4,7 +4,6 @@ Processes incoming OpenTelemetry trace exports, computes cryptographic SHA-256
 payload provenance, normalizes spans, and stores audit-grade telemetry records.
 """
 
-import hashlib
 import json
 import re
 from datetime import datetime, timezone
@@ -13,6 +12,12 @@ from sqlalchemy.orm import Session
 
 from app.ingestion.schema import NormalizedSpan, IngestionResult, NormalizationVersion
 from app.ingestion.normalizer import normalize_span_payload, flatten_otlp_attributes
+from app.ingestion.redaction import (
+    RedactionSummary,
+    compute_raw_payload_sha256,
+    redact_payload_dict,
+    sanitize_for_logging,
+)
 from app.db.models import Trace, Span, CostEvent, CostStatus, InterventionDetectionMethod, PayloadProvenance, Company
 
 MAX_PAYLOAD_SIZE_BYTES = 10 * 1024 * 1024  # 10 MB maximum payload size
@@ -35,9 +40,9 @@ class PayloadTooLargeError(IngestionError):
 
 def compute_raw_payload_hash(raw_bytes: bytes) -> str:
     """
-    Computes canonical SHA-256 digest of exact raw incoming request bytes before parsing.
+    Computes canonical SHA-256 digest of exact raw incoming request bytes before parsing or redaction.
     """
-    return hashlib.sha256(raw_bytes).hexdigest()
+    return compute_raw_payload_sha256(raw_bytes)
 
 def validate_trace_span_id(identifier: Optional[str], id_type: str = "trace_id") -> str:
     """
@@ -104,11 +109,12 @@ def process_otlp_http_bytes(
     content_type: str = "application/json",
     company_id: Optional[str] = None,
     org_id: Optional[str] = None,
+    raw_payload_hash_override: Optional[str] = None,
 ) -> IngestionResult:
     """
     Ingests and normalizes an OTLP HTTP request from exact raw bytes.
-    Enforces payload size limits, validates content-type, computes SHA-256 provenance,
-    normalizes spans with GenAI conventions, and records provenance in database.
+    Enforces payload size limits, validates content-type, computes SHA-256 provenance
+    BEFORE parsing/redaction, strips PII/secrets before DB persistence, and records provenance.
     """
     import time
     start_time = time.time()
@@ -118,8 +124,8 @@ def process_otlp_http_bytes(
     if byte_size > MAX_PAYLOAD_SIZE_BYTES:
         raise PayloadTooLargeError(f"Payload size {byte_size} bytes exceeds 10 MB limit.")
 
-    # 2. Compute Raw Provenance Hash
-    payload_hash = compute_raw_payload_hash(raw_bytes)
+    # 2. Compute Raw Pre-Redaction Provenance Hash
+    payload_hash = raw_payload_hash_override or compute_raw_payload_hash(raw_bytes)
 
     # 3. Content-Type Validation
     ct_clean = content_type.split(";")[0].strip().lower()
@@ -153,38 +159,47 @@ def process_otlp_http_bytes(
             db.commit()
         raise UnsupportedMediaTypeError(f"Unsupported Content-Type: {content_type}. Expected 'application/json'.")
 
-    # 4. JSON Deserialization
+    # 4. JSON Deserialization & Pre-Persistence Redaction
     try:
         payload = json.loads(raw_bytes.decode("utf-8"))
     except Exception as json_err:
+        safe_err = sanitize_for_logging(str(json_err))
         if db:
             prov = PayloadProvenance(
+                org_id=org_id or "org-default",
                 payload_hash=payload_hash,
                 company_id=company_id,
                 content_type=content_type,
                 byte_size=byte_size,
                 status="FAILED",
-                error_message=f"Invalid JSON: {str(json_err)}"
+                error_message=f"Invalid JSON: {safe_err}"
             )
             db.add(prov)
             db.commit()
-        raise IngestionError(f"Malformed JSON payload: {str(json_err)}")
+        raise IngestionError(f"Malformed JSON payload: {safe_err}")
 
     if not isinstance(payload, dict):
         raise IngestionError("Invalid JSON root: OTLP request must be a JSON object.")
+
+    redaction_summary = RedactionSummary()
+    payload, redaction_summary = redact_payload_dict(payload)
 
     # 5. Extract Spans
     try:
         extracted = extract_spans_from_otlp_envelope(payload)
     except IngestionError as env_err:
+        safe_err = sanitize_for_logging(env_err.message)
         if db:
             prov = PayloadProvenance(
+                org_id=org_id or "org-default",
                 payload_hash=payload_hash,
                 company_id=company_id,
                 content_type=content_type,
                 byte_size=byte_size,
+                redacted_field_count=redaction_summary.redacted_field_count,
+                redaction_categories=redaction_summary.redaction_categories,
                 status="FAILED",
-                error_message=str(env_err)
+                error_message=safe_err
             )
             db.add(prov)
             db.commit()
@@ -330,8 +345,10 @@ def process_otlp_http_bytes(
             normalization_version=NormalizationVersion.V1_28_0.value,
             trace_count=len(trace_groups),
             span_count=spans_count,
+            redacted_field_count=redaction_summary.redacted_field_count,
+            redaction_categories=redaction_summary.redaction_categories,
             status="SUCCESS" if not errors else "PARTIAL",
-            error_message="; ".join(errors) if errors else None
+            error_message=sanitize_for_logging("; ".join(errors)) if errors else None
         )
         db.add(prov_record)
         db.commit()
@@ -347,6 +364,7 @@ def process_otlp_http_bytes(
         traces_count=len(trace_groups),
         spans_count=spans_count,
         trace_ids=list(trace_groups.keys()),
-        errors=errors,
-        duration_ms=duration_ms
+        errors=[sanitize_for_logging(e) for e in errors],
+        duration_ms=duration_ms,
+        redaction_summary=redaction_summary.to_dict(),
     )

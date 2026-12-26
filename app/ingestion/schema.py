@@ -216,11 +216,13 @@ class IngestionResult:
     errors: List[str] = field(default_factory=list)
     partial_success_rejected_spans: int = 0
     duration_ms: float = 0.0
+    redaction_summary: Optional[Dict[str, Any]] = None
 
     def to_dict(self) -> Dict[str, Any]:
         return {
             "status": self.status,
             "payload_hash": self.payload_hash,
+            "raw_payload_sha256": self.payload_hash,
             "byte_size": self.byte_size,
             "content_type": self.content_type,
             "normalization_version": self.normalization_version,
@@ -231,5 +233,9 @@ class IngestionResult:
             "partial_success": {
                 "rejected_spans": self.partial_success_rejected_spans
             } if self.partial_success_rejected_spans > 0 else {},
-            "duration_ms": round(self.duration_ms, 2)
+            "duration_ms": round(self.duration_ms, 2),
+            "redaction_summary": self.redaction_summary or {
+                "redacted_field_count": 0,
+                "redaction_categories": [],
+            },
         }

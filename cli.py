@@ -12,6 +12,7 @@ from app.analysis.comparison import compare_diligence_targets
 from app.analysis.defensibility import analyze_defensibility_and_moat
 from app.analysis.stress_test import simulate_stress_test_economics
 from app.analysis.memo import generate_investment_committee_memo
+from app.epistemic.gate import evaluate_traces_gate, render_gate_markdown
 
 @click.group()
 def cli():
@@ -779,6 +780,38 @@ def cmd_evidence_provenance(company):
             click.echo(f"      Redacted  : {', '.join(env.redacted_fields)}")
     click.echo("=======================================================================\n")
 
-if __name__ == "__main__":
+
+@cli.command("gate")
+@click.option("--traces", required=True, type=click.Path(exists=True), help="Path to candidate OTLP/JSON/JSONL traces file")
+@click.option("--claims", required=True, type=click.Path(exists=True), help="Path to Claim-as-Code YAML or JSON spec")
+@click.option("--baseline", default=None, type=click.Path(exists=True), help="Optional baseline traces file for CPT & blast-radius diffs")
+@click.option("--format", "output_format", type=click.Choice(["markdown", "json"], case_sensitive=False), default="markdown", show_default=True)
+@click.option("--fail-on", "fail_on", type=click.Choice(["fail", "conditional"], case_sensitive=False), default="fail", show_default=True)
+def gate_cli(traces, claims, baseline, output_format, fail_on):
+    """
+    CI/CD Claim-as-Code diligence gate (`agd gate`).
+    Evaluates traces against declarative thresholds, computes optional baseline diffs,
+    emits Markdown or JSON verdicts, and exits non-zero on policy breach.
+    """
+    result = evaluate_traces_gate(
+        traces_path=traces,
+        claims_path=claims,
+        baseline_path=baseline,
+        fail_on=fail_on,
+    )
+    if output_format.lower() == "json":
+        click.echo(json.dumps(result, indent=2))
+    else:
+        click.echo(render_gate_markdown(result))
+
+    sys.exit(result["exit_code"])
+
+
+def main():
+    """Console script entry point (`agd`)."""
     cli()
+
+
+if __name__ == "__main__":
+    main()
 

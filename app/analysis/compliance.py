@@ -121,8 +121,8 @@ def compute_compliance_readiness_from_outputs(
         casc_mult = float(cascades.get("avg_cost_multiplier_on_failure", 1.0))
         tr_score = float(tool_risk.get("tool_risk_score", 0.0))
         tr_level = str(tool_risk.get("risk_level", "LOW")).upper()
-        unconstrained_cnt = int(tool_risk.get("unconstrained_high_risk_calls", 0))
         unconstrained_traces = int(tool_risk.get("unconstrained_execution_traces_count", 0))
+        unconstrained_cnt = unconstrained_traces
         moat_score = float(defensibility.get("moat_score", 0.0))
         eval_cov = float(evaluation.get("eval_coverage_pct", 0.0))
         has_checkpoints = bool(aibom.get("has_human_checkpoints", False))

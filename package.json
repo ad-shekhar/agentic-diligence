@@ -1,0 +1,13 @@
+{
+  "name": "agentic-diligence",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Evidence-first technical due diligence platform for AI agents.",
+  "scripts": {
+    "test:e2e": "playwright test",
+    "test:e2e:update": "playwright test --update-snapshots"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1"
+  }
+}

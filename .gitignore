@@ -39,3 +39,9 @@ cloudflared.exe
 .idea/
 .DS_Store
 Thumbs.db
+
+# Node / Playwright E2E
+node_modules/
+playwright-report/
+test-results/
+blob-report/

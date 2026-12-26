@@ -553,6 +553,70 @@ def cmd_bundle_create(company, output_dir, synthetic):
         db.close()
 
 
+@bundle_group.command("export")
+@click.option("--traces", required=True, type=click.Path(exists=True), help="Path to OTLP/JSON/JSONL traces file")
+@click.option("--output-dir", required=True, help="Directory to save the signed .zip bundle artifacts")
+@click.option("--name", "target_name", default="Workspace Agent", show_default=True, help="Target system name")
+@click.option("--sign/--no-sign", default=True, show_default=True, help="Sign audit manifest with Ed25519")
+def cmd_bundle_export(traces, output_dir, target_name, sign):
+    """Exports a complete signed .zip diligence bundle directly from a telemetry trace file."""
+    import tempfile
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from app.db.session import Base, ensure_default_organization
+    from app.epistemic.gate import _load_trace_payloads
+    from app.ingestion.otlp_handler import process_otlp_http_bytes
+    from app.projects.service import create_project
+    from app.reporting.bundle import create_diligence_bundle
+
+    os.makedirs(output_dir, exist_ok=True)
+    with tempfile.TemporaryDirectory() as tmpdir:
+        db_path = os.path.join(tmpdir, "agd_export.db")
+        engine = create_engine(
+            f"sqlite:///{db_path.replace(os.sep, '/')}",
+            connect_args={"check_same_thread": False},
+        )
+        LocalSession = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+        Base.metadata.create_all(bind=engine)
+        db = LocalSession()
+        try:
+            ensure_default_organization(db)
+            db.commit()
+            proj = create_project(
+                db=db,
+                name=target_name,
+                target_name=target_name,
+                target_system=target_name,
+                org_id="org-default",
+            )
+            for chunk in _load_trace_payloads(traces):
+                process_otlp_http_bytes(
+                    db=db,
+                    raw_bytes=chunk,
+                    content_type="application/json",
+                    company_id=proj.company_id,
+                    org_id="org-default",
+                )
+            pkg = build_due_diligence_report(db, proj.company_id, output_dir=output_dir)
+            zip_path = os.path.join(output_dir, f"diligence_bundle_{proj.company_id[:8]}.zip")
+            abs_zip = create_diligence_bundle(pkg, output_zip_path=zip_path, sign=sign)
+            sig = (pkg.get("audit_manifest") or {}).get("signature") or {}
+            click.echo(
+                json.dumps(
+                    {
+                        "bundle_path": abs_zip,
+                        "signed": bool(sig),
+                        "signature_alg": sig.get("signature_alg"),
+                        "public_key_fingerprint": sig.get("public_key_fingerprint"),
+                    },
+                    indent=2,
+                )
+            )
+        finally:
+            db.close()
+            engine.dispose()
+
+
 @bundle_group.command("verify")
 @click.option("--dir", "bundle_dir", required=True, help="Path to evidence bundle directory")
 def cmd_bundle_verify(bundle_dir):

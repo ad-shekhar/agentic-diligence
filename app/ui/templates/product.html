@@ -1,40 +1,15 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Product Overview | Agentic Diligence</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/design-system.css">
-</head>
-<body class="public-page">
+{% extends "base_public.html" %}
 
-  <header class="public-nav">
-    <a href="/" class="public-nav-brand">
-      <div class="brand-icon">⬡</div>
-      <span>AGENTIC DILIGENCE</span>
-    </a>
-    <ul class="public-nav-links">
-      <li><a href="/product" class="active">Product</a></li>
-      <li><a href="/capabilities">Capabilities</a></li>
-      <li><a href="/how-it-works">How It Works</a></li>
-      <li><a href="/trust">Trust & Security</a></li>
-      <li><a href="/docs">Documentation</a></li>
-    </ul>
-    <div style="display: flex; align-items: center; gap: var(--space-3);">
-      <a href="/app" class="btn btn-secondary btn-sm">Enter Workspace</a>
-      <a href="/get-started" class="btn btn-primary btn-sm">Get Started →</a>
-    </div>
-  </header>
+{% block title %}Product Overview | Agentic Diligence{% endblock %}
 
-  <main class="public-container" style="padding-top: var(--space-12);">
+{% block main_attrs %}style="padding-top: var(--space-12);"{% endblock %}
+
+{% block content %}
     <div style="max-width: 800px; margin-bottom: var(--space-12);">
       <div class="badge badge-info" style="margin-bottom: var(--space-3);">PRODUCT ARCHITECTURE</div>
       <h1 style="font-size: 2.75rem; margin-bottom: var(--space-4);">The Standardized Technical Diligence Operating System for AI</h1>
       <p style="font-size: 1.15rem; line-height: 1.6;">
-        Agentic Diligence is built specifically for M&A corporate development teams, venture capital investors, and enterprise procurement leaders who need mathematically grounded certainty before deploying or acquiring autonomous AI agents.
+        Agentic Diligence is built specifically for M&amp;A corporate development teams, venture capital investors, and enterprise procurement leaders who need mathematically grounded certainty before deploying or acquiring autonomous AI agents.
       </p>
     </div>
 
@@ -52,7 +27,7 @@
       </div>
 
       <div class="card" style="border-left: 4px solid var(--accent-secondary);">
-        <h3 style="margin-bottom: var(--space-3);">2. Task Segmentation & Normalization</h3>
+        <h3 style="margin-bottom: var(--space-3);">2. Task Segmentation &amp; Normalization</h3>
         <p>Solves the fundamental problem of agent runtime gap analysis:</p>
         <ul style="color: var(--text-secondary); padding-left: var(--space-5); display: flex; flex-direction: column; gap: var(--space-2); font-size: 0.9rem;">
           <li><strong>Deterministic Task Boundaries:</strong> Clusters inter-connected spans into discrete atomic tasks.</li>
@@ -69,7 +44,7 @@
           <li><strong>Unit Economics:</strong> Exact cost per task, token efficiency, and model pricing breakdown.</li>
           <li><strong>AI Bill of Materials (AI-BOM):</strong> Supply chain mapping of all weights, tools, vector stores, and APIs.</li>
           <li><strong>Tool Blast Radius:</strong> Privilege classification auditing dangerous database/shell write commands.</li>
-          <li><strong>Defensibility & Moat:</strong> Proprietary scaffolding complexity vs. commodity prompt wrapper analysis.</li>
+          <li><strong>Defensibility &amp; Moat:</strong> Proprietary scaffolding complexity vs. commodity prompt wrapper analysis.</li>
         </ul>
       </div>
 
@@ -80,7 +55,7 @@
           <li><strong>Investment Committee Deal Memo:</strong> Executive Buy / Pass / Conditional verdict with 100-day playbook.</li>
           <li><strong>CycloneDX 1.6 AI-BOM:</strong> Official OWASP JSON standard for software supply chain compliance.</li>
           <li><strong>Cryptographic Evidence Bundle:</strong> Signed <code>manifest.json</code> with bit-level hash verification of all raw and derived records.</li>
-          <li><strong>Audit PDF & Canonical Markdown:</strong> Beautiful board-ready presentations backed by verifiable math.</li>
+          <li><strong>Audit PDF &amp; Canonical Markdown:</strong> Beautiful board-ready presentations backed by verifiable math.</li>
         </ul>
       </div>
     </div>
@@ -94,14 +69,4 @@
         <a href="/capabilities" class="btn btn-secondary btn-lg">Explore All 10 Capabilities</a>
       </div>
     </div>
-  </main>
-
-  <footer class="public-footer">
-    <div class="footer-bottom" style="border-top: none; padding-top: 0;">
-      <span>© 2026 Agentic Diligence (AGD). Enterprise Technical Diligence Platform.</span>
-      <a href="/app">Go to Workspace →</a>
-    </div>
-  </footer>
-
-</body>
-</html>
+{% endblock %}

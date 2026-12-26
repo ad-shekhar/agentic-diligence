@@ -1150,3 +1150,81 @@ def get_provenance_envelopes(
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
 
+
+def _ensure_acmeai_sample_company_id(db: Session) -> str:
+    """Finds an existing AcmeAI Scenario A benchmark company with traces, or generates one on demand."""
+    from app.db.models import Trace
+
+    candidates = (
+        db.query(Company)
+        .filter(Company.name == "AcmeAI Target (SCENARIO_A)")
+        .order_by(Company.created_at.desc())
+        .all()
+    )
+    for comp in candidates:
+        if db.query(Trace.id).filter(Trace.company_id == comp.id).first() is not None:
+            return comp.id
+
+    synth = generate_synthetic_scenario(db, scenario_name="scenario_a", sample_size=100, seed=42)
+    return str(synth["company_id"])
+
+
+@router.get("/samples/acmeai/ic-memo.pdf")
+def download_acmeai_sample_ic_memo_pdf(db: Session = Depends(get_db)):
+    """
+    Public Live Audit Preview sample download: returns the real engine-compiled
+    AcmeAI (Scenario A) Investment Committee / Technical Due Diligence PDF.
+    """
+    company_id = _ensure_acmeai_sample_company_id(db)
+    report = (
+        db.query(Report)
+        .filter(Report.company_id == company_id)
+        .order_by(Report.created_at.desc())
+        .first()
+    )
+    if report and report.pdf_path and os.path.exists(str(report.pdf_path)):
+        return FileResponse(
+            str(report.pdf_path),
+            media_type="application/pdf",
+            filename="acmeai_ic_memo_sample.pdf",
+        )
+
+    sample_dir = os.path.join(".", "artifacts", "samples", "acmeai")
+    package = build_due_diligence_report(db, company_id, output_dir=sample_dir)
+    pdf_path = package.get("pdf_path")
+    if pdf_path and os.path.exists(str(pdf_path)):
+        return FileResponse(
+            str(pdf_path),
+            media_type="application/pdf",
+            filename="acmeai_ic_memo_sample.pdf",
+        )
+    raise HTTPException(status_code=500, detail="Failed to compile AcmeAI sample IC Memo PDF.")
+
+
+@router.get("/samples/acmeai/cyclonedx-aibom.json")
+def download_acmeai_sample_cyclonedx_json(db: Session = Depends(get_db)):
+    """
+    Public Live Audit Preview sample download: returns schema-validated
+    CycloneDX 1.6 AI-BOM JSON generated from the AcmeAI Scenario A benchmark.
+    """
+    from app.aibom.generator import validate_cyclonedx_schema
+
+    company_id = _ensure_acmeai_sample_company_id(db)
+    native_bom = generate_native_aibom(db, company_id)
+    cdx = export_cyclonedx_aibom(native_bom, spec_version="1.6")
+    is_valid, errors = validate_cyclonedx_schema(cdx, spec_version="1.6")
+    if not is_valid:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Sample CycloneDX 1.6 validation failed: {'; '.join(errors)}",
+        )
+
+    return JSONResponse(
+        content=cdx,
+        headers={
+            "Content-Disposition": 'attachment; filename="acmeai_aibom_cyclonedx_1_6.json"',
+            "X-CycloneDX-SpecVersion": "1.6",
+            "X-CycloneDX-Valid": "true",
+        },
+    )
+

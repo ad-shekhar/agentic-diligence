@@ -1,34 +1,12 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Get Started — Evaluation Setup | Agentic Diligence</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/design-system.css">
-</head>
-<body class="public-page">
+{% extends "base_public.html" %}
 
-  <header class="public-nav">
-    <a href="/" class="public-nav-brand">
-      <div class="brand-icon">⬡</div>
-      <span>AGENTIC DILIGENCE</span>
-    </a>
-    <ul class="public-nav-links">
-      <li><a href="/product">Product</a></li>
-      <li><a href="/capabilities">Capabilities</a></li>
-      <li><a href="/how-it-works">How It Works</a></li>
-      <li><a href="/trust">Trust & Security</a></li>
-      <li><a href="/docs">Documentation</a></li>
-    </ul>
-    <div style="display: flex; align-items: center; gap: var(--space-3);">
-      <a href="/app" class="btn btn-secondary btn-sm">Enter Workspace</a>
-    </div>
-  </header>
+{% block title %}Get Started — Evaluation Setup | Agentic Diligence{% endblock %}
 
-  <main class="public-container" style="max-width: 800px; padding-top: var(--space-12);">
+{% block nav_cta %}{% endblock %}
+
+{% block main_attrs %}style="max-width: 800px; padding-top: var(--space-12); margin-bottom: var(--space-16);"{% endblock %}
+
+{% block content %}
     <div style="text-align: center; margin-bottom: var(--space-10);">
       <div class="badge badge-primary" style="margin-bottom: var(--space-3);">ONBOARDING WIZARD</div>
       <h1 style="font-size: 2.5rem; margin-bottom: var(--space-3);">Start an Agent Diligence Audit</h1>
@@ -42,7 +20,7 @@
       <div style="margin-bottom: var(--space-6);">
         <h3 style="margin-bottom: var(--space-2);">1. Choose Your Starting Point</h3>
         <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: var(--space-4);">Select how you want to evaluate agent capabilities:</p>
-        
+
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4);">
           <label class="card" style="cursor: pointer; border: 2px solid var(--accent-primary); background: var(--bg-surface-2); padding: var(--space-4);" id="label-opt-benchmark">
             <input type="radio" name="starting_point" value="benchmark" checked style="margin-bottom: var(--space-2);">
@@ -69,12 +47,12 @@
         <div class="form-group">
           <label class="form-label" for="select-preset">Select Benchmark Target Scenario:</label>
           <select id="select-preset" class="form-control">
-            <option value="scenario_a" selected>AcmeAI Target (Scenario A — Realistic Overruns & 26% Human Intervention)</option>
+            <option value="scenario_a" selected>AcmeAI Target (Scenario A — Realistic Overruns &amp; 26% Human Intervention)</option>
             <option value="scenario_b">Company B (Scenario B — Verified High Automation 96% AI Execution)</option>
             <option value="scenario_c">Company C (Scenario C — Falsified Pitch Claims, 80% Human Dependency)</option>
             <option value="scenario_f">Company F (Scenario F — 98% Single-Provider OpenAI Vendor Lock-in)</option>
             <option value="scenario_i">Company I (Scenario I — Multi-Cloud Resilient Provider Distribution)</option>
-            <option value="scenario_j">Company J (Scenario J — 90% Self-Hosted Local Weights & Defensible Moat)</option>
+            <option value="scenario_j">Company J (Scenario J — 90% Self-Hosted Local Weights &amp; Defensible Moat)</option>
           </select>
         </div>
       </div>
@@ -115,15 +93,9 @@
         <button id="btn-launch-evaluation" class="btn btn-primary btn-lg">Launch Evaluation Workspace →</button>
       </div>
     </div>
-  </main>
+{% endblock %}
 
-  <footer class="public-footer" style="margin-top: var(--space-16);">
-    <div class="footer-bottom" style="border-top: none; padding-top: 0;">
-      <span>© 2026 Agentic Diligence (AGD). Enterprise Technical Diligence Platform.</span>
-      <a href="/docs">Read Documentation →</a>
-    </div>
-  </footer>
-
+{% block scripts %}
   <script>
     const radioBenchmark = document.querySelector('input[value="benchmark"]');
     const radioCustom = document.querySelector('input[value="custom"]');
@@ -199,5 +171,4 @@
       }
     });
   </script>
-</body>
-</html>
+{% endblock %}

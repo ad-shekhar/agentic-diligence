@@ -1,18 +1,32 @@
 import os
-from fastapi import FastAPI
+from contextlib import asynccontextmanager
+from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse
+from fastapi.templating import Jinja2Templates
+from sqlalchemy.orm import Session
 
-from app.config import settings
-from app.db.session import init_db
 from app.api.routes import router
+from app.config import settings
+from app.db.session import get_db, init_db
+from app.ingestion.compatibility import get_compatibility_matrix
+from app.ingestion.otlp_handler import IngestionError, process_otlp_http_bytes
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    """Initialize database schema on application startup."""
+    init_db()
+    yield
+
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
     description=settings.PROJECT_SLOGAN,
     version=settings.VERSION,
-    docs_url="/api/docs"
+    docs_url="/api/docs",
+    lifespan=lifespan,
 )
 
 app.add_middleware(
@@ -23,19 +37,18 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Mount static assets for interactive cockpit
-static_dir = os.path.join(os.path.dirname(__file__), "ui", "static")
+# Mount static assets & Jinja2 template engine
+_ui_dir = os.path.join(os.path.dirname(__file__), "ui")
+static_dir = os.path.join(_ui_dir, "static")
+templates_dir = os.path.join(_ui_dir, "templates")
+
 if os.path.exists(static_dir):
     app.mount("/static", StaticFiles(directory=static_dir), name="static")
 
-from fastapi import Request, Depends
-from fastapi.responses import JSONResponse
-from sqlalchemy.orm import Session
-from app.db.session import get_db
-from app.ingestion.otlp_handler import process_otlp_http_bytes, IngestionError
-from app.ingestion.compatibility import get_compatibility_matrix
+templates = Jinja2Templates(directory=templates_dir)
 
 app.include_router(router)
+
 
 @app.post("/v1/traces")
 async def otlp_traces_endpoint(request: Request, db: Session = Depends(get_db)):
@@ -54,6 +67,7 @@ async def otlp_traces_endpoint(request: Request, db: Session = Depends(get_db)):
     except Exception as exc:
         return JSONResponse(status_code=500, content={"error": f"Internal ingestion error: {str(exc)}", "status": "FAILED"})
 
+
 @app.get("/v1/compatibility")
 def get_otlp_compatibility_matrix():
     """
@@ -61,69 +75,91 @@ def get_otlp_compatibility_matrix():
     """
     return get_compatibility_matrix()
 
-@app.on_event("startup")
-def startup_event():
-    init_db()
 
 @app.get("/")
-def serve_landing_page():
+def serve_landing_page(request: Request):
     """Serves Experience A: The Public Marketing Landing Page."""
-    path = os.path.join(os.path.dirname(__file__), "ui", "templates", "landing.html")
-    if os.path.exists(path):
-        return FileResponse(path, media_type="text/html")
-    index_path = os.path.join(os.path.dirname(__file__), "ui", "templates", "index.html")
+    landing_path = os.path.join(templates_dir, "landing.html")
+    if os.path.exists(landing_path):
+        return templates.TemplateResponse(
+            request=request,
+            name="landing.html",
+            context={
+                "active_page": "landing",
+                "demo_video_url": settings.DEMO_VIDEO_URL,
+                "demo_audio_url": settings.DEMO_AUDIO_URL,
+            },
+        )
+    index_path = os.path.join(templates_dir, "index.html")
     if os.path.exists(index_path):
-        return FileResponse(index_path, media_type="text/html")
+        return templates.TemplateResponse(
+            request=request,
+            name="index.html",
+            context={
+                "demo_video_url": settings.DEMO_VIDEO_URL,
+                "demo_audio_url": settings.DEMO_AUDIO_URL,
+            },
+        )
     return {
         "name": settings.PROJECT_NAME,
         "slogan": settings.PROJECT_SLOGAN,
         "version": settings.VERSION,
-        "docs_url": "/api/docs"
+        "docs_url": "/api/docs",
     }
 
+
 @app.get("/product")
-def serve_product_page():
-    path = os.path.join(os.path.dirname(__file__), "ui", "templates", "product.html")
-    return FileResponse(path, media_type="text/html")
+def serve_product_page(request: Request):
+    return templates.TemplateResponse(request=request, name="product.html", context={"active_page": "product"})
+
 
 @app.get("/capabilities")
-def serve_capabilities_page():
-    path = os.path.join(os.path.dirname(__file__), "ui", "templates", "capabilities.html")
-    return FileResponse(path, media_type="text/html")
+def serve_capabilities_page(request: Request):
+    return templates.TemplateResponse(request=request, name="capabilities.html", context={"active_page": "capabilities"})
+
 
 @app.get("/how-it-works")
-def serve_how_it_works_page():
-    path = os.path.join(os.path.dirname(__file__), "ui", "templates", "how_it_works.html")
-    return FileResponse(path, media_type="text/html")
+def serve_how_it_works_page(request: Request):
+    return templates.TemplateResponse(request=request, name="how_it_works.html", context={"active_page": "how_it_works"})
+
 
 @app.get("/trust")
-def serve_trust_page():
-    path = os.path.join(os.path.dirname(__file__), "ui", "templates", "trust.html")
-    return FileResponse(path, media_type="text/html")
+def serve_trust_page(request: Request):
+    return templates.TemplateResponse(request=request, name="trust.html", context={"active_page": "trust"})
+
 
 @app.get("/docs")
-def serve_docs_hub():
-    path = os.path.join(os.path.dirname(__file__), "ui", "templates", "docs.html")
-    return FileResponse(path, media_type="text/html")
+@app.get("/docs-hub")
+def serve_docs_hub(request: Request):
+    return templates.TemplateResponse(request=request, name="docs.html", context={"active_page": "docs"})
+
 
 @app.get("/get-started")
-def serve_get_started_page():
-    path = os.path.join(os.path.dirname(__file__), "ui", "templates", "get_started.html")
-    return FileResponse(path, media_type="text/html")
+def serve_get_started_page(request: Request):
+    return templates.TemplateResponse(request=request, name="get_started.html", context={"active_page": "get_started"})
+
 
 @app.get("/cockpit")
-def serve_legacy_cockpit():
-    index_path = os.path.join(os.path.dirname(__file__), "ui", "templates", "index.html")
-    return FileResponse(index_path, media_type="text/html")
+def serve_legacy_cockpit(request: Request):
+    return templates.TemplateResponse(
+        request=request,
+        name="index.html",
+        context={
+            "demo_video_url": settings.DEMO_VIDEO_URL,
+            "demo_audio_url": settings.DEMO_AUDIO_URL,
+        },
+    )
+
 
 @app.get("/app")
 @app.get("/app/{full_path:path}")
 def serve_application_workspace(full_path: str = ""):
-    path = os.path.join(os.path.dirname(__file__), "ui", "templates", "app.html")
+    path = os.path.join(templates_dir, "app.html")
     if os.path.exists(path):
         return FileResponse(path, media_type="text/html")
-    index_path = os.path.join(os.path.dirname(__file__), "ui", "templates", "index.html")
+    index_path = os.path.join(templates_dir, "index.html")
     return FileResponse(index_path, media_type="text/html")
+
 
 @app.get("/api/info")
 def root_info():
@@ -131,9 +167,11 @@ def root_info():
         "name": settings.PROJECT_NAME,
         "slogan": settings.PROJECT_SLOGAN,
         "version": settings.VERSION,
-        "docs_url": "/api/docs"
+        "docs_url": "/api/docs",
     }
+
 
 if __name__ == "__main__":
     import uvicorn
+
     uvicorn.run("app.main:app", host="0.0.0.0", port=8000, reload=True)

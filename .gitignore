@@ -16,6 +16,9 @@ ENV/
 *.sqlite3
 *.pdf
 *.zip
+*.mp4
+*.wav
+artifacts/
 diligence_package_*.json
 diligence_report_*.json
 diligence_memo_*.json

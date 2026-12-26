@@ -351,3 +351,10 @@ def validate_cyclonedx_schema(
         return (False, [f"Schema validation error at path '{list(err.path)}': {err.message}"])
     except Exception as err:
         return (False, [f"Validation failed with unexpected error: {str(err)}"])
+
+
+def export_spdx_aibom(native_bom: NativeAIBOM) -> Dict[str, Any]:
+    """Exports NativeAIBOM into canonical SPDX 3.0.1 AI Profile JSON-LD."""
+    from app.aibom.spdx import export_spdx_aibom as _export_spdx
+
+    return _export_spdx(native_bom)

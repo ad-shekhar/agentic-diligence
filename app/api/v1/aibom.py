@@ -1,15 +1,62 @@
 """AI Bill of Materials (Native & CycloneDX 1.5/1.6) endpoints."""
 
+import hashlib
+import json
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 import app.aibom.generator as aibom_generator
-from app.api.v1.shared import ensure_acmeai_sample_company_id, resolve_scoped_company_id
+from app.aibom.spdx import count_spdx_ai_components, export_spdx_aibom
+from app.api.v1.shared import (
+    ensure_acmeai_sample_company_id,
+    resolve_scoped_company_id,
+    resolve_scoped_project,
+)
 from app.db.session import get_db
+from app.security.audit import record_audit_log
 from app.security.auth import AuthenticatedContext, Role, require_roles
 
 router = APIRouter(tags=["aibom"])
+
+
+@router.get("/projects/{project_id}/aibom/spdx")
+def get_project_spdx_aibom(
+    project_id: str,
+    ctx: AuthenticatedContext = Depends(require_roles(Role.ADMIN, Role.AUDITOR, Role.VIEWER)),
+    db: Session = Depends(get_db),
+):
+    """
+    Exports canonical SPDX 3.0.1 AI Profile JSON-LD derived from the exact same
+    evidence graph as CycloneDX 1.6 ML-BOM (`@context`, `@graph`, `ai_AIPackage`, `Relationship`).
+    """
+    project = resolve_scoped_project(db, project_id, ctx)
+    native_bom = aibom_generator.generate_native_aibom(db, project.company_id)
+    spdx_doc = export_spdx_aibom(native_bom)
+    spdx_sha = hashlib.sha256(
+        json.dumps(spdx_doc, sort_keys=True, default=str).encode("utf-8")
+    ).hexdigest()
+    counts = count_spdx_ai_components(spdx_doc)
+
+    record_audit_log(
+        db,
+        ctx,
+        action="AIBOM_EXPORT",
+        resource_type="project",
+        resource_id=project.id,
+        payload_sha256=spdx_sha,
+        details={"format": "spdx_3_0_1", **counts},
+    )
+    return JSONResponse(
+        content=spdx_doc,
+        media_type="application/ld+json",
+        headers={
+            "X-SPDX-SpecVersion": "3.0.1",
+            "X-SPDX-SHA256": spdx_sha,
+            "Content-Disposition": f'attachment; filename="aibom_spdx_3_0_1_{project.id}.json"',
+        },
+    )
 
 
 @router.get("/companies/{company_id}/aibom")

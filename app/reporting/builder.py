@@ -65,6 +65,10 @@ def build_due_diligence_report(
     native_aibom_obj = generate_native_aibom(db, company_id)
     native_aibom_dict = native_aibom_obj.model_dump() if hasattr(native_aibom_obj, "model_dump") else native_aibom_obj.dict()
     cyclonedx_aibom_dict = export_cyclonedx_aibom(native_aibom_obj)
+    from app.aibom.spdx import export_spdx_aibom
+    from app.analysis.compliance import compute_compliance_readiness_from_outputs
+
+    spdx_aibom_dict = export_spdx_aibom(native_aibom_obj)
     
     # 3. Evidence Engine & Claim Verifications
     evidence_records = generate_evidence_package(
@@ -123,6 +127,21 @@ def build_due_diligence_report(
     if not pdf_output_path:
         pdf_output_path = os.path.join(output_dir, f"diligence_report_{company_slug}.pdf")
         
+    compliance_readiness = compute_compliance_readiness_from_outputs(
+        company_id=company_id,
+        intervention=intervention,
+        economics=economics,
+        evaluation=evaluation,
+        dependency=dependency,
+        cascades=cascades,
+        tool_risk=tool_risk,
+        defensibility=defensibility,
+        stress_test=stress_test,
+        aibom=native_aibom_dict,
+        claims=claims_list,
+        evidence_records=evd_json,
+    )
+
     report_data = {
         "company": {
             "id": company.id,
@@ -142,6 +161,8 @@ def build_due_diligence_report(
         "stress_test": stress_test,
         "memo": memo,
         "aibom": native_aibom_dict,
+        "spdx_aibom": spdx_aibom_dict,
+        "compliance": compliance_readiness,
         "limitations": dynamic_limitations,
         "evidence_records": evd_json,
         "report_metadata": {
@@ -194,6 +215,10 @@ def build_due_diligence_report(
     aibom_cyclonedx_path = os.path.join(output_dir, f"aibom_cyclonedx_{company_slug}.json")
     with open(aibom_cyclonedx_path, "w", encoding="utf-8") as f:
         json.dump(cyclonedx_aibom_dict, f, indent=2, default=str)
+
+    aibom_spdx_path = os.path.join(output_dir, f"aibom_spdx_{company_slug}.json")
+    with open(aibom_spdx_path, "w", encoding="utf-8") as f:
+        json.dump(spdx_aibom_dict, f, indent=2, default=str)
         
     memo_path = os.path.join(output_dir, f"diligence_memo_{company_slug}.json")
     with open(memo_path, "w", encoding="utf-8") as f:
@@ -207,6 +232,7 @@ def build_due_diligence_report(
         "audit_manifest": os.path.abspath(manifest_path),
         "aibom_native": os.path.abspath(aibom_native_path),
         "aibom_cyclonedx": os.path.abspath(aibom_cyclonedx_path),
+        "aibom_spdx": os.path.abspath(aibom_spdx_path),
         "diligence_memo": os.path.abspath(memo_path),
         "diligence_bundle_zip": os.path.abspath(bundle_zip_path)
     }

@@ -1,7 +1,7 @@
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any
 from sqlalchemy.orm import Session
 
-from app.db.models import Company, Report
+from app.db.models import Report
 from app.reporting.builder import build_due_diligence_report
 
 def get_or_build_report(db: Session, company_id: str) -> Dict[str, Any]:
@@ -44,8 +44,6 @@ def compare_diligence_targets(db: Session, company_a_id: str, company_b_id: str)
     dep_b = pkg_b.get("dependencies", {})
     hhi_a = dep_a.get("hhi_score", 0)
     hhi_b = dep_b.get("hhi_score", 0)
-    top_prov_a = dep_a.get("top_provider_share_pct", 0.0)
-    top_prov_b = dep_b.get("top_provider_share_pct", 0.0)
     
     # 4. Cascades & Resiliency
     casc_a = pkg_a.get("cascades", {})
@@ -73,9 +71,7 @@ def compare_diligence_targets(db: Session, company_a_id: str, company_b_id: str)
     claims_a = pkg_a.get("claims", [])
     claims_b = pkg_b.get("claims", [])
     verified_a = sum(1 for c in claims_a if c.get("verification_status") == "VERIFIED")
-    contra_a = sum(1 for c in claims_a if c.get("verification_status") == "CONTRADICTED")
     verified_b = sum(1 for c in claims_b if c.get("verification_status") == "VERIFIED")
-    contra_b = sum(1 for c in claims_b if c.get("verification_status") == "CONTRADICTED")
     
     total_cl_a = len(claims_a) or 1
     total_cl_b = len(claims_b) or 1

@@ -15,12 +15,11 @@ Epistemic Invariants:
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from datetime import datetime, timezone, timedelta
+from dataclasses import dataclass
+from datetime import datetime, timezone
 from enum import Enum
 from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
-from app.adapters.base import ProvenanceEnvelope
 from app.adapters.registry import EvidenceRecord, EvidenceStatus, SourceType
 from app.epistemic.tags import EpistemicTag, TrustLevel
 from app.ingestion.schema import NormalizedSpan

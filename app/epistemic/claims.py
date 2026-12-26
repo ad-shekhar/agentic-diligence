@@ -3,11 +3,11 @@ Formal Claim Schema and Deterministic Verification Engine.
 Evaluates vendor claims against runtime EpistemicValues without subjective LLM-as-judge scoring.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from enum import Enum
-from typing import Optional, Any, Dict, List
+from typing import Optional, Any, Dict
 from app.epistemic.tags import (
-    EpistemicTag, TrustLevel, VerificationVerdict,
+    TrustLevel, VerificationVerdict,
     ConfidenceBounds, EpistemicValue
 )
 

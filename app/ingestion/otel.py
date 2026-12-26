@@ -1,11 +1,14 @@
 import hashlib
 import json
+import logging
 from datetime import datetime, timezone
-from typing import Dict, Any, List, Tuple
+from typing import Any, Dict, Tuple
 from sqlalchemy.orm import Session
 
 from app.db.models import Trace, Span, CostEvent, CostStatus, InterventionDetectionMethod
 from app.config import settings
+
+logger = logging.getLogger(__name__)
 
 def parse_iso_datetime(dt_str: Any) -> datetime:
     if isinstance(dt_str, datetime):
@@ -17,7 +20,8 @@ def parse_iso_datetime(dt_str: Any) -> datetime:
     if isinstance(dt_str, str):
         try:
             return datetime.fromisoformat(dt_str.replace('Z', '+00:00')).replace(tzinfo=None)
-        except Exception:
+        except ValueError as exc:
+            logger.debug("Invalid ISO datetime string %r (%s); defaulting to UTC now", dt_str, exc)
             return datetime.now(timezone.utc).replace(tzinfo=None)
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
@@ -73,8 +77,8 @@ def process_otlp_payload(db: Session, company_id: str, payload: Dict[str, Any]) 
         try:
             start_times.append(parse_iso_datetime(s.get("start_time") or s.get("startTime")))
             end_times.append(parse_iso_datetime(s.get("end_time") or s.get("endTime")))
-        except Exception:
-            pass
+        except (TypeError, ValueError, AttributeError) as exc:
+            logger.debug("Could not extract span timestamps (%s); falling back to current UTC window", exc)
             
     if not start_times:
         now_dt = datetime.now(timezone.utc).replace(tzinfo=None)
@@ -224,8 +228,8 @@ def process_otlp_payload(db: Session, company_id: str, payload: Dict[str, Any]) 
             )
             db.add(span_obj)
             
-        except Exception as span_err:
-            # Continue parsing remaining spans safely
+        except (TypeError, ValueError, KeyError, AttributeError) as span_err:
+            logger.warning("Skipping malformed span in trace %s: %s", trace_id, span_err)
             continue
             
     trace.has_human_intervention = has_human

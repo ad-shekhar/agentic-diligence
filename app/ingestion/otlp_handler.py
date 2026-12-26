@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from typing import Dict, Any, List, Optional, Tuple
 from sqlalchemy.orm import Session
 
-from app.ingestion.schema import NormalizedSpan, NormalizedTrace, IngestionResult, NormalizationVersion
+from app.ingestion.schema import NormalizedSpan, IngestionResult, NormalizationVersion
 from app.ingestion.normalizer import normalize_span_payload, flatten_otlp_attributes
 from app.db.models import Trace, Span, CostEvent, CostStatus, InterventionDetectionMethod, PayloadProvenance, Company
 
@@ -201,7 +201,7 @@ def process_otlp_http_bytes(
             tid_candidate = raw_span.get("traceId") or raw_span.get("trace_id") or default_tid
             tid = validate_trace_span_id(tid_candidate, "traceId")
             sid_candidate = raw_span.get("spanId") or raw_span.get("span_id")
-            sid = validate_trace_span_id(sid_candidate, "spanId")
+            validate_trace_span_id(sid_candidate, "spanId")
 
             normalized = normalize_span_payload(raw_span, default_trace_id=tid)
             if tid not in trace_groups:

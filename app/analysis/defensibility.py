@@ -1,4 +1,4 @@
-from typing import Dict, Any, List
+from typing import Dict, Any
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 
@@ -35,7 +35,6 @@ def analyze_defensibility_and_moat(db: Session, company_id: str) -> Dict[str, An
         .filter(Trace.company_id == company_id).all()
         
     total_spans = len(spans)
-    agent_spans = [s for s in spans if s.span_kind == "agent"]
     llm_spans = [s for s in spans if s.span_kind == "llm"]
     tool_spans = [s for s in spans if s.span_kind == "tool"]
     eval_spans = [s for s in spans if s.span_kind == "evaluation"]
@@ -44,8 +43,6 @@ def analyze_defensibility_and_moat(db: Session, company_id: str) -> Dict[str, An
     # 1. Scaffolding Depth & Cognitive Complexity (Max: 25 pts)
     # Ratio of non-LLM scaffolding (orchestration, routing, multi-step execution) to direct LLM calls
     # A thin wrapper has ~1 LLM call per trace and 0-1 tools with no orchestration hierarchy
-    llm_count = len(llm_spans)
-    agent_count = len(agent_spans)
     tool_count = len(tool_spans)
     
     avg_spans_per_trace = total_spans / max(1, total_traces)

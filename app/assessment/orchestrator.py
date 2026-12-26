@@ -14,12 +14,9 @@ from sqlalchemy.orm import Session
 from sqlalchemy import desc
 
 from app.db.models import (
-    Project,
-    Company,
     Assessment,
     AssessmentEngineExecution,
     Finding,
-    Claim,
 )
 from app.projects.service import get_project_by_id_or_company, log_project_activity
 from app.analysis.intervention import analyze_human_intervention
@@ -31,7 +28,7 @@ from app.analysis.tool_risk import analyze_tool_execution_risk
 from app.analysis.defensibility import analyze_defensibility_and_moat
 from app.analysis.stress_test import simulate_stress_test_economics
 from app.analysis.memo import generate_investment_committee_memo
-from app.aibom.generator import generate_native_aibom, export_cyclonedx_aibom
+from app.aibom.generator import generate_native_aibom
 from app.evidence.engine import generate_evidence_package
 
 

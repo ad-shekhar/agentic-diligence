@@ -16,10 +16,8 @@ from __future__ import annotations
 import json
 import time
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
-from app.adapters.base import ProvenanceEnvelope
 from app.adapters.correlation import EvidenceCorrelationEngine
 from app.adapters.pilot import (
     GroundTruthScenario,
@@ -33,7 +31,6 @@ from app.adapters.pilot import (
 )
 from app.adapters.pipeline import (
     UnifiedVerificationPipeline,
-    VerificationPipelineResult,
 )
 from app.adapters.registry import SourceType, UnifiedEvidenceRegistry
 from app.epistemic.tags import VerificationVerdict

@@ -7,15 +7,13 @@ with deterministic verification, explicit epistemic bounds, and audit traceabili
 
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from enum import Enum
-from typing import Optional, Any, Dict, List, Tuple
-import json
+from typing import Optional, Any, Dict, List
 
 from app.epistemic.tags import (
     EpistemicTag, TrustLevel, VerificationVerdict,
     ConfidenceBounds, EpistemicValue
 )
-from app.epistemic.claims import ClaimDimension, ComparisonOperator, ClaimSchema
+from app.epistemic.claims import ComparisonOperator, ClaimSchema
 
 
 @dataclass

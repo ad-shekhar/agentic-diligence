@@ -1,6 +1,12 @@
+import logging
+
 from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker, declarative_base
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import declarative_base, sessionmaker
+
 from app.config import settings
+
+logger = logging.getLogger(__name__)
 
 # SQLite specific connect args: disable same-thread restriction and configure 30s lock timeout
 connect_args = {"check_same_thread": False, "timeout": 30.0} if settings.DATABASE_URL.startswith("sqlite") else {}
@@ -58,5 +64,5 @@ def init_db():
                 if "engines_executed" not in cols_ass:
                     conn.execute(text("ALTER TABLE assessments ADD COLUMN engines_executed JSON"))
                 conn.commit()
-        except Exception:
-            pass
+        except SQLAlchemyError as exc:
+            logger.warning("Database compatibility migration check failed: %s", exc)

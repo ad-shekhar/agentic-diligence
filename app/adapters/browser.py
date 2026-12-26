@@ -9,12 +9,11 @@ Enforces strict client-side data privacy boundaries:
 3. Maps human confirmation/rejection modals directly to explicit human intervention signals.
 """
 
-import hashlib
 import json
 import re
 from datetime import datetime, timezone, timedelta
 from enum import Enum
-from typing import Any, Dict, List, Optional, Tuple, Set
+from typing import Any, Dict, List, Optional, Tuple
 
 from app.adapters.base import (
     BaseEvidenceAdapter,

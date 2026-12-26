@@ -15,12 +15,10 @@ Invariant: An unanswered `tools/call` request without a corresponding response p
 `tool_status="UNKNOWN"`, widening task autonomy bounds without false assumption of completion.
 """
 
-import hashlib
 import json
-import re
 from datetime import datetime, timezone, timedelta
 from enum import Enum
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any, Dict, List, Optional, Tuple
 
 from app.adapters.base import (
     BaseEvidenceAdapter,

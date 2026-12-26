@@ -351,8 +351,60 @@ def generate_pdf_report(report_data: Dict[str, Any], output_path: str) -> str:
             story.append(t_flags)
         story.append(Spacer(1, 6))
 
-    # 9. Data Coverage & Scope Limitations
-    story.append(Paragraph("9. Data Coverage & Technical Limitations", heading2_style))
+    # 9. Regulatory & Compliance Readiness Matrix (EU AI Act, NIST AI RMF, OWASP Agentic)
+    if "compliance" in report_data and isinstance(report_data["compliance"], dict):
+        comp = report_data["compliance"]
+        c_sum = comp.get("summary", {})
+        overall_c = c_sum.get("overall_status", "INSUFFICIENT_EVIDENCE")
+        c_color = (
+            "#16A34A" if overall_c == "PASS"
+            else ("#DC2626" if overall_c == "FAIL" else "#D97706")
+        )
+        story.append(Paragraph("9. Regulatory &amp; Compliance Readiness Matrix", heading2_style))
+        story.append(Paragraph(
+            f"Overall Readiness: <font color='{c_color}'><b>{overall_c}</b></font> | "
+            f"Pass: <b>{c_sum.get('pass_count', 0)}</b> | "
+            f"Partial: <b>{c_sum.get('partial_count', 0)}</b> | "
+            f"Fail: <b>{c_sum.get('fail_count', 0)}</b> | "
+            f"Insufficient Evidence: <b>{c_sum.get('insufficient_evidence_count', 0)}</b><br/>"
+            f"AI-BOM Anchor: <b>{comp.get('aibom_id', 'N/A')}</b> "
+            f"(SHA-256: <code>{str(comp.get('aibom_sha256', ''))[:24]}...</code>) | "
+            f"Engines Mapped: <b>{len(comp.get('engines_mapped', []))}/10</b>",
+            body_style,
+        ))
+        comp_rows = [[
+            Paragraph("<b>Framework</b>", body_style),
+            Paragraph("<b>Control</b>", body_style),
+            Paragraph("<b>Mapped Engines</b>", body_style),
+            Paragraph("<b>Status</b>", body_style),
+            Paragraph("<b>Evidence Rationale</b>", body_style),
+        ]]
+        for ctrl in comp.get("controls", []):
+            st = ctrl.get("status", "INSUFFICIENT_EVIDENCE")
+            st_col = (
+                "#16A34A" if st == "PASS"
+                else ("#DC2626" if st == "FAIL" else ("#D97706" if st == "PARTIAL" else "#64748B"))
+            )
+            comp_rows.append([
+                Paragraph(ctrl.get("framework", ""), body_style),
+                Paragraph(f"<b>{ctrl.get('control_id', '')}</b><br/>{ctrl.get('title', '')}", body_style),
+                Paragraph(", ".join(ctrl.get("mapped_engines", [])), body_style),
+                Paragraph(f"<font color='{st_col}'><b>{st}</b></font>", body_style),
+                Paragraph(ctrl.get("rationale", ""), body_style),
+            ])
+        t_comp = Table(comp_rows, colWidths=[1.0*inch, 1.8*inch, 1.1*inch, 0.95*inch, 2.25*inch])
+        t_comp.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#F1F5F9')),
+            ('GRID', (0, 0), (-1, -1), 0.5, colors.HexColor('#CBD5E1')),
+            ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+            ('TOPPADDING', (0, 0), (-1, -1), 3),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
+        ]))
+        story.append(t_comp)
+        story.append(Spacer(1, 6))
+
+    # 10. Data Coverage & Scope Limitations
+    story.append(Paragraph("10. Data Coverage &amp; Technical Limitations", heading2_style))
     lim_data = [[Paragraph(f"• {lim}", limitation_style)] for lim in report_data.get("limitations", [])]
     t_lim = Table(lim_data, colWidths=[7.1*inch])
     t_lim.setStyle(TableStyle([
@@ -364,8 +416,8 @@ def generate_pdf_report(report_data: Dict[str, Any], output_path: str) -> str:
     story.append(t_lim)
     story.append(Spacer(1, 8))
     
-    # 10. Appendix: Evidence Audit Trail
-    story.append(Paragraph("10. Appendix: Auditable Evidence Graph", heading2_style))
+    # 11. Appendix: Evidence Audit Trail
+    story.append(Paragraph("11. Appendix: Auditable Evidence Graph", heading2_style))
     evd_table_data = [
         [
             Paragraph("<b>Code</b>", body_style),

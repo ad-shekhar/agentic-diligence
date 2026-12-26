@@ -54,6 +54,16 @@ def create_diligence_bundle(
     else:
         files_to_pack["aibom_cyclonedx.json"] = b"{}"
 
+    # 3b. SPDX 3.0.1 AI Profile BOM (when generated on report_data / disk)
+    spdx_path = pkg_files.get("aibom_spdx")
+    if spdx_path and os.path.exists(spdx_path):
+        with open(spdx_path, "rb") as f:
+            files_to_pack["spdx_aibom.json"] = f.read()
+    elif isinstance(report_data.get("spdx_aibom"), dict):
+        files_to_pack["spdx_aibom.json"] = json.dumps(
+            report_data["spdx_aibom"], indent=2, default=str
+        ).encode("utf-8")
+
     # 4. PDF Report
     pdf_path = report_data.get("pdf_path") or pkg_files.get("pdf_report")
     if pdf_path and os.path.exists(pdf_path):

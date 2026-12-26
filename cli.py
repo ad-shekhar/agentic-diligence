@@ -12,6 +12,7 @@ from app.analysis.comparison import compare_diligence_targets
 from app.analysis.defensibility import analyze_defensibility_and_moat
 from app.analysis.stress_test import simulate_stress_test_economics
 from app.analysis.memo import generate_investment_committee_memo
+from app.epistemic.gate import evaluate_traces_gate, render_gate_markdown
 
 @click.group()
 def cli():
@@ -552,6 +553,70 @@ def cmd_bundle_create(company, output_dir, synthetic):
         db.close()
 
 
+@bundle_group.command("export")
+@click.option("--traces", required=True, type=click.Path(exists=True), help="Path to OTLP/JSON/JSONL traces file")
+@click.option("--output-dir", required=True, help="Directory to save the signed .zip bundle artifacts")
+@click.option("--name", "target_name", default="Workspace Agent", show_default=True, help="Target system name")
+@click.option("--sign/--no-sign", default=True, show_default=True, help="Sign audit manifest with Ed25519")
+def cmd_bundle_export(traces, output_dir, target_name, sign):
+    """Exports a complete signed .zip diligence bundle directly from a telemetry trace file."""
+    import tempfile
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from app.db.session import Base, ensure_default_organization
+    from app.epistemic.gate import _load_trace_payloads
+    from app.ingestion.otlp_handler import process_otlp_http_bytes
+    from app.projects.service import create_project
+    from app.reporting.bundle import create_diligence_bundle
+
+    os.makedirs(output_dir, exist_ok=True)
+    with tempfile.TemporaryDirectory() as tmpdir:
+        db_path = os.path.join(tmpdir, "agd_export.db")
+        engine = create_engine(
+            f"sqlite:///{db_path.replace(os.sep, '/')}",
+            connect_args={"check_same_thread": False},
+        )
+        LocalSession = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+        Base.metadata.create_all(bind=engine)
+        db = LocalSession()
+        try:
+            ensure_default_organization(db)
+            db.commit()
+            proj = create_project(
+                db=db,
+                name=target_name,
+                target_name=target_name,
+                target_system=target_name,
+                org_id="org-default",
+            )
+            for chunk in _load_trace_payloads(traces):
+                process_otlp_http_bytes(
+                    db=db,
+                    raw_bytes=chunk,
+                    content_type="application/json",
+                    company_id=proj.company_id,
+                    org_id="org-default",
+                )
+            pkg = build_due_diligence_report(db, proj.company_id, output_dir=output_dir)
+            zip_path = os.path.join(output_dir, f"diligence_bundle_{proj.company_id[:8]}.zip")
+            abs_zip = create_diligence_bundle(pkg, output_zip_path=zip_path, sign=sign)
+            sig = (pkg.get("audit_manifest") or {}).get("signature") or {}
+            click.echo(
+                json.dumps(
+                    {
+                        "bundle_path": abs_zip,
+                        "signed": bool(sig),
+                        "signature_alg": sig.get("signature_alg"),
+                        "public_key_fingerprint": sig.get("public_key_fingerprint"),
+                    },
+                    indent=2,
+                )
+            )
+        finally:
+            db.close()
+            engine.dispose()
+
+
 @bundle_group.command("verify")
 @click.option("--dir", "bundle_dir", required=True, help="Path to evidence bundle directory")
 def cmd_bundle_verify(bundle_dir):
@@ -779,6 +844,38 @@ def cmd_evidence_provenance(company):
             click.echo(f"      Redacted  : {', '.join(env.redacted_fields)}")
     click.echo("=======================================================================\n")
 
-if __name__ == "__main__":
+
+@cli.command("gate")
+@click.option("--traces", required=True, type=click.Path(exists=True), help="Path to candidate OTLP/JSON/JSONL traces file")
+@click.option("--claims", required=True, type=click.Path(exists=True), help="Path to Claim-as-Code YAML or JSON spec")
+@click.option("--baseline", default=None, type=click.Path(exists=True), help="Optional baseline traces file for CPT & blast-radius diffs")
+@click.option("--format", "output_format", type=click.Choice(["markdown", "json"], case_sensitive=False), default="markdown", show_default=True)
+@click.option("--fail-on", "fail_on", type=click.Choice(["fail", "conditional"], case_sensitive=False), default="fail", show_default=True)
+def gate_cli(traces, claims, baseline, output_format, fail_on):
+    """
+    CI/CD Claim-as-Code diligence gate (`agd gate`).
+    Evaluates traces against declarative thresholds, computes optional baseline diffs,
+    emits Markdown or JSON verdicts, and exits non-zero on policy breach.
+    """
+    result = evaluate_traces_gate(
+        traces_path=traces,
+        claims_path=claims,
+        baseline_path=baseline,
+        fail_on=fail_on,
+    )
+    if output_format.lower() == "json":
+        click.echo(json.dumps(result, indent=2))
+    else:
+        click.echo(render_gate_markdown(result))
+
+    sys.exit(result["exit_code"])
+
+
+def main():
+    """Console script entry point (`agd`)."""
     cli()
+
+
+if __name__ == "__main__":
+    main()
 

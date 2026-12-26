@@ -1,0 +1,118 @@
+name: "Agentic Diligence Gate"
+description: "Run Claim-as-Code technical due diligence verification on AI agent telemetry traces in CI."
+
+branding:
+  icon: "shield"
+  color: "blue"
+
+inputs:
+  traces-path:
+    description: "Path to candidate OTLP JSON/JSONL telemetry traces file."
+    required: true
+  claims-path:
+    description: "Path to declarative YAML/JSON Claim-as-Code policy specification."
+    required: true
+  baseline-path:
+    description: "Optional baseline telemetry traces file for CPT and tool blast-radius diffs."
+    required: false
+    default: ""
+  fail-on:
+    description: "Gate failure threshold: 'fail' (block only on CONTRADICTED) or 'conditional' (block on FAIL or CONDITIONAL/INCONCLUSIVE)."
+    required: false
+    default: "fail"
+  post-pr-comment:
+    description: "Post or update sticky diligence verdict comment on pull requests ('true' or 'false')."
+    required: false
+    default: "true"
+  working-directory:
+    description: "Directory containing agentic-diligence pyproject.toml."
+    required: false
+    default: "."
+
+outputs:
+  verdict:
+    description: "Overall Claim-as-Code verdict (PASS, CONDITIONAL, or FAIL)."
+    value: ${{ steps.run-gate.outputs.verdict }}
+  report-markdown:
+    description: "Rendered Markdown diligence summary with metrics, CPT diff, and blast radius."
+    value: ${{ steps.run-gate.outputs.report-markdown }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Python 3.12
+      uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+
+    - name: Install Agentic Diligence CLI
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: |
+        python -m pip install --upgrade pip
+        pip install -e .
+
+    - name: Execute agd gate evaluation
+      id: run-gate
+      shell: bash
+      run: |
+        set +e
+        BASELINE_ARGS=()
+        if [ -n "${{ inputs.baseline-path }}" ]; then
+          BASELINE_ARGS=(--baseline "${{ inputs.baseline-path }}")
+        fi
+
+        JSON_OUT=$(mktemp)
+        MD_OUT=$(mktemp)
+
+        agd gate \
+          --traces "${{ inputs.traces-path }}" \
+          --claims "${{ inputs.claims-path }}" \
+          "${BASELINE_ARGS[@]}" \
+          --format json \
+          --fail-on "${{ inputs.fail-on }}" > "$JSON_OUT"
+        GATE_EXIT=$?
+
+        agd gate \
+          --traces "${{ inputs.traces-path }}" \
+          --claims "${{ inputs.claims-path }}" \
+          "${BASELINE_ARGS[@]}" \
+          --format markdown \
+          --fail-on "${{ inputs.fail-on }}" > "$MD_OUT" || true
+
+        VERDICT=$(python -c "import json, sys; print(json.load(open(sys.argv[1]))['overall_verdict'])" "$JSON_OUT")
+        echo "verdict=${VERDICT}" >> "$GITHUB_OUTPUT"
+        echo "gate-exit=${GATE_EXIT}" >> "$GITHUB_OUTPUT"
+
+        {
+          echo "report-markdown<<__AGD_EOF__"
+          cat "$MD_OUT"
+          echo "__AGD_EOF__"
+        } >> "$GITHUB_OUTPUT"
+
+    - name: Post or update PR diligence verdict comment
+      if: ${{ inputs.post-pr-comment == 'true' && github.event_name == 'pull_request' }}
+      uses: actions/github-script@v7
+      with:
+        script: |
+          const marker = '<!-- agentic-diligence-gate -->';
+          const body = process.env.AGD_REPORT_MD;
+          const { owner, repo } = context.repo;
+          const issue_number = context.issue.number;
+          const comments = await github.rest.issues.listComments({ owner, repo, issue_number });
+          const existing = comments.data.find(c => c.body && c.body.includes(marker));
+          if (existing) {
+            await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
+          } else {
+            await github.rest.issues.createComment({ owner, repo, issue_number, body });
+          }
+      env:
+        AGD_REPORT_MD: ${{ steps.run-gate.outputs.report-markdown }}
+
+    - name: Enforce diligence gate policy
+      shell: bash
+      run: |
+        if [ "${{ steps.run-gate.outputs.gate-exit }}" -ne 0 ]; then
+          echo "::error::Agentic Diligence Gate failed with verdict ${{ steps.run-gate.outputs.verdict }}."
+          exit 1
+        fi

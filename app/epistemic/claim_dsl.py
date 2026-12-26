@@ -42,7 +42,9 @@ from app.projects.service import get_project_by_id_or_company
 
 RISK_TIER_ORDINALS: Dict[str, float] = {
     "LOW": 1.0,
+    "MODERATE": 2.0,
     "MEDIUM": 2.0,
+    "ELEVATED": 3.0,
     "HIGH": 3.0,
     "CRITICAL": 4.0,
 }
@@ -513,7 +515,7 @@ def evaluate_claim_spec_for_project(
             notes=f"Tool risk classification: {risk_label} (score {tool_risk_res.get('tool_risk_score', 0)}/100).",
         )
 
-        unconstrained_calls = float(tool_risk_res.get("unconstrained_high_risk_calls", 0))
+        unconstrained_calls = float(tool_risk_res.get("unconstrained_execution_traces_count", 0))
         evidence_pool["unconstrained_write_tools"] = EpistemicValue(
             value=unconstrained_calls,
             tag=EpistemicTag.OBSERVED,
@@ -521,7 +523,7 @@ def evaluate_claim_spec_for_project(
             bounds=ConfidenceBounds(lower=unconstrained_calls, point_estimate=unconstrained_calls, upper=unconstrained_calls),
             sample_size=total_traces,
             unknown_fraction=0.0,
-            notes=f"{int(unconstrained_calls)} unconstrained CRITICAL/HIGH tool calls detected.",
+            notes=f"{int(unconstrained_calls)} unconstrained CRITICAL/HIGH tool execution traces detected.",
         )
 
     from app.db.models import CostStatus, Span, Trace

@@ -1,0 +1,117 @@
+{
+  "name": "agentic-diligence",
+  "displayName": "Agentic Diligence (AGD)",
+  "description": "Epistemic technical due diligence for AI agents: inline blast-radius diagnostics, Claim-as-Code CodeLens scorecards, MCP integration, and signed bundle export.",
+  "version": "0.1.0",
+  "publisher": "agentic-diligence",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Linters",
+    "Testing",
+    "Other"
+  ],
+  "activationEvents": [
+    "onLanguage:python",
+    "onLanguage:typescript",
+    "onLanguage:javascript",
+    "onView:agdScorecardView",
+    "onCommand:agd.runDiligenceGate",
+    "onCommand:agd.verifyEvidenceBundle",
+    "onCommand:agd.exportSignedBundle",
+    "onCommand:agd.copyMcpConfig"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "agentic-diligence",
+          "title": "Agentic Diligence",
+          "icon": "media/agd-icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "agentic-diligence": [
+        {
+          "id": "agdScorecardView",
+          "name": "Diligence Scorecard"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "agd.runDiligenceGate",
+        "title": "AGD: Run Diligence Gate",
+        "icon": "$(shield)"
+      },
+      {
+        "command": "agd.verifyEvidenceBundle",
+        "title": "AGD: Verify Evidence Bundle",
+        "icon": "$(verified)"
+      },
+      {
+        "command": "agd.exportSignedBundle",
+        "title": "AGD: Export Signed Evidence Bundle",
+        "icon": "$(package)"
+      },
+      {
+        "command": "agd.copyMcpConfig",
+        "title": "AGD: Copy MCP Config (Cursor / Claude Code / VS Code)",
+        "icon": "$(plug)"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "agd.runDiligenceGate",
+          "when": "view == agdScorecardView",
+          "group": "navigation"
+        },
+        {
+          "command": "agd.exportSignedBundle",
+          "when": "view == agdScorecardView",
+          "group": "navigation"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Agentic Diligence",
+      "properties": {
+        "agd.cliPath": {
+          "type": "string",
+          "default": "agd",
+          "description": "Path to the Agentic Diligence CLI executable (`agd`)."
+        },
+        "agd.mcpPath": {
+          "type": "string",
+          "default": "agd-mcp",
+          "description": "Path to the Agentic Diligence MCP server executable (`agd-mcp`)."
+        },
+        "agd.tracesPath": {
+          "type": "string",
+          "default": "",
+          "description": "Optional default path to OTLP/MCP telemetry trace JSON/JSONL file."
+        },
+        "agd.claimsPath": {
+          "type": "string",
+          "default": "",
+          "description": "Optional default path to Claim-as-Code YAML or JSON specification."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "check": "tsc --noEmit",
+    "test:unit": "node --test out/test_diagnostics.js"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "@types/vscode": "^1.85.0",
+    "typescript": "^5.4.0"
+  }
+}

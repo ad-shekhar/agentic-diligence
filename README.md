@@ -1,176 +1,115 @@
-# Agentic Diligence (`agd`)
-## An Evidence-First Framework for Verifying AI Agent Runtime Claims
+# Agentic Diligence (`agd`) v1.0.0
 
-> **"Don't trust the claim. Verify what the available runtime evidence supports."**  
-> *"Absence of evidence ≠ evidence of absence."*
+**Evidence-First Technical Due Diligence & Cryptographic Rating Engine for AI Agents**
 
-Agentic Diligence is a deterministic, evidence-backed technical due diligence platform for AI agents. Rather than relying on subjective LLM-as-judge scoring or vendor pitch-deck self-reports, `agd` directly inspects runtime telemetry, normalizes traces against OpenTelemetry GenAI semantic conventions, attributes unit economics, bounds autonomy, and cryptographically signs verification packages.
+> **"Don't Trust the Claim. Verify the Reality."**  
+> *"Absence of evidence is not evidence of absence."*
 
----
-
-## SaaS Platform & Multi-Page Architecture (Phase 8)
-
-Agentic Diligence features a modern multi-page architecture with two distinct experiences powered by a unified dark enterprise design system:
-
-### Experience A — Public Product Website
-- **Landing Page (`/`)**: Value proposition ("Don't Trust the Claim. Verify the Reality."), core problems, 10 engines overview, live benchmark preview.
-- **Product Architecture (`/product`)**: End-to-end telemetry pipeline, task segmentation, 10 diligence engines, and deliverables.
-- **Analytical Capabilities (`/capabilities`)**: Deep dive into all 10 specialized intelligence modules across 4 pillars.
-- **Methodology & Pipeline (`/how-it-works`)**: 4-stage pipeline (Connect → Analyze → Verify → Decide).
-- **Trust & Epistemic Governance (`/trust`)**: Epistemic trust ladder (T0–T3), 35% dark-zone threshold, automated credential sanitization.
-- **Documentation Hub (`/docs`)**: Auditor & developer guide, CLI cheat sheet, REST endpoints, and OpenAPI Swagger UI (`/api/docs`).
-- **Onboarding Wizard (`/get-started`)**: Guided launchpad for benchmark presets (AcmeAI Scenario A, Scenarios B–J) or custom evaluations.
-
-### Experience B — Authenticated / Managed SaaS Application Workspace
-- **Workspace Hub (`/app`)**: Interactive multi-page SaaS shell with collapsible sidebar, dynamic breadcrumbs, and live company selector.
-- **Project Catalog (`/app/projects`)**: Catalog of all evaluated target companies, statuses, and trace counts.
-- **Audit Initializer (`/app/projects/new`)**: Configure new target evaluations.
-- **Deep-Dive Engine Controllers**: Dedicated view controllers for all 10 analytical engines:
-  - `/app/projects/{id}/claims`: Claim Verification Matrix
-  - `/app/projects/{id}/autonomy`: Autonomy & Human Intervention Rate
-  - `/app/projects/{id}/economics`: Unit Economics & Cost Per Task
-  - `/app/projects/{id}/dependencies`: SPOF & Failure Cascades
-  - `/app/projects/{id}/aibom`: CycloneDX 1.6 AI Bill of Materials
-  - `/app/projects/{id}/evidence`: Cryptographic Evidence Log & SHA-256 Hashes
-  - `/app/projects/{id}/security`: Tool Risk & Blast Radius
-  - `/app/projects/{id}/defensibility`: Moat & Scaffolding Analysis
-  - `/app/projects/{id}/stress-test`: Economic Stress Simulator
-  - `/app/projects/{id}/comparison`: Multi-Target Diligence Matrix
-  - `/app/projects/{id}/reports`: IC Deal Memo & Bundle Download
-- **Integrations & Settings**:
-  - `/app/integrations`: OpenTelemetry collector status & MCP proxy config
-  - `/app/settings`: Workspace settings & API key administration
-- **Legacy Cockpit Fallback**: Accessible anytime at `/cockpit`.
+**Live Production Demo:** https://agentic-diligence.onrender.com/ *(Read-only public sandbox backed by Neon Serverless PostgreSQL)*  
+**Core Documentation:** [Technical Architecture Spec](./docs/TECHNICAL_ARCHITECTURE.md) · [Operations Runbook](./docs/OPERATIONS_RUNBOOK.md) · [Documentation Hub](./docs/README.md) · [Free-Tier Deploy Guide](./docs/deployment-free-tier.md)
 
 ---
 
-## OpenTelemetry OTLP Ingestion (`POST /v1/traces`)
+## Why Agentic Diligence?
 
-Agentic Diligence exposes a standards-compliant OpenTelemetry Protocol (OTLP) HTTP/JSON trace ingestion endpoint at `POST /v1/traces`.
+Observability tools (*Langfuse, Arize, LangSmith*) answer **"Is my agent broken?"**  
+Agentic Diligence answers **"Does runtime telemetry prove what the vendor or team claims about autonomy, unit economics, blast radius, and defensibility?"**
 
-### 1. Starting the Ingestion Receiver
+- **Epistemic Integrity:** Every metric carries an explicit provenance tag (`[OBSERVED]`, `[CALCULATED]`, `[INFERRED]`, `[UNKNOWN]`), trust tier (`T0`–`T3`), and uncertainty bounds (`ConfidenceBounds`). Missing or unpriced spans (`CostStatus.UNKNOWN`) widen intervals and yield `INCONCLUSIVE` / `INSUFFICIENT_EVIDENCE` — never coerced to `VERIFIED` or `$0.00`.
+- **Cryptographic Chain of Custody:** Incoming OTLP/JSON payloads receive a pre-redaction, pre-parsing SHA-256 provenance digest *before* deterministic PII/secret scrubbing. Exported `.zip` diligence packages carry SHA-256 manifests signed with **Ed25519** and verify 100% offline via `agd verify`.
+- **Supply Chain & Regulatory Compliance:** Generates 1:1 synchronized **CycloneDX 1.6 ML-BOM** and **SPDX 3.0.1 AI Profile** JSON-LD alongside automated control readiness across **EU AI Act (Art. 12–15)**, **NIST AI RMF 1.0**, and **OWASP Agentic Top 10**.
+
+---
+
+## 5 Integrated Surfaces (`v1.0.0`)
+
+| Surface | Entrypoint / Path | Capabilities |
+| :--- | :--- | :--- |
+| **1. Public Site & Enterprise `/app` UI** | [app/ui/templates/](app/ui/templates/), [app/ui/static/js/](app/ui/static/js/) | Marketing pages (`/`, `/product`, `/capabilities`, `/how-it-works`, `/trust`, `/docs`, `/get-started`), live PDF/CycloneDX sample downloads, and modular `/app` workspace across all 10 engines + legacy `/cockpit`. |
+| **2. FastAPI REST & OTLP API** | `/api/v1/*`, `/v1/traces`, `/health`, `/api/docs` | Domain routers (`projects`, `ingest`, `assessments`, `evidence`, `reports`, `aibom`, `companies`), org-scoped 4-role RBAC (`Admin`, `Auditor`, `Viewer`, `IngestKey`), sliding-window rate limits, async `202` ingestion worker, and `PUBLIC_DEMO_READONLY` protection. |
+| **3. Python CLI & GitHub Action Gate** | `agd` ([cli.py](cli.py)), [.github/actions/diligence-gate/action.yml](.github/actions/diligence-gate/action.yml) | Declarative Claim-as-Code YAML/JSON PR gate (`agd gate`) with baseline CPT & blast-radius diffs, signed bundle export (`agd bundle export`), and offline verification (`agd verify <bundle.zip>`). |
+| **4. FastMCP Server (`agd-mcp`)** | [app/mcp/server.py](app/mcp/server.py), [docs/mcp-server.md](docs/mcp-server.md) | `stdio` and `streamable-http` MCP server exposing 5 read-only, secret-scrubbed tools: `agd_verify_claims`, `agd_audit_tool_risk`, `agd_estimate_cpt`, `agd_generate_aibom`, `agd_explain_verdict`. |
+| **5. VS Code / Cursor Extension** | [extensions/vscode/](extensions/vscode/README.md) | Inline diagnostics (`AGD001` unconstrained tools, `AGD002` missing retry/timeout caps, `AGD003` single-provider lock-in), CodeLens scorecards, sidebar view, and one-click bundle/MCP actions. |
+
+---
+
+## Quick Start
+
+### 1. Local Installation & Server
 
 ```bash
-# Start the local server
-python cli.py serve --port 8000
-# Or directly with uvicorn
-uvicorn app.main:app --host 127.0.0.1 --port 8000
+# Install runtime + CLI entrypoints (`agd` and `agd-mcp`)
+pip install -e ".[dev]"
+
+# Initialize clean demo dataset & start local workspace
+agd db reset --seed-demo
+agd serve --host 127.0.0.1 --port 8000
 ```
 
-The receiver will listen on `http://127.0.0.1:8000/v1/traces`.
+Open **http://127.0.0.1:8000/** (public website), **http://127.0.0.1:8000/app** (enterprise workspace), or **http://127.0.0.1:8000/api/docs** (OpenAPI Swagger).
 
----
+### 2. Ingest OpenTelemetry GenAI Traces (`POST /v1/traces`)
 
-### 2. Exporting Traces from Agent Frameworks
-
-#### Option A: Using curl / Direct HTTP
 ```bash
 curl -X POST http://127.0.0.1:8000/v1/traces \
   -H "Content-Type: application/json" \
   -d '{
-    "resourceSpans": [
-      {
-        "resource": {
-          "attributes": [{"key": "service.name", "value": {"stringValue": "my-agent"}}]
-        },
-        "scopeSpans": [
-          {
-            "spans": [
-              {
-                "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
-                "spanId": "00f067aa0ba902b7",
-                "name": "ChatOpenAI.generate",
-                "kind": 3,
-                "startTimeUnixNano": "1726999200000000000",
-                "endTimeUnixNano": "1726999201500000000",
-                "attributes": [
-                  {"key": "gen_ai.provider.name", "value": {"stringValue": "openai"}},
-                  {"key": "gen_ai.request.model", "value": {"stringValue": "gpt-4o"}},
-                  {"key": "gen_ai.usage.input_tokens", "value": {"intValue": 450}},
-                  {"key": "gen_ai.usage.output_tokens", "value": {"intValue": 120}}
-                ],
-                "status": {"code": 1}
-              }
-            ]
-          }
-        ]
-      }
-    ]
+    "resourceSpans": [{
+      "resource": {"attributes": [{"key": "service.name", "value": {"stringValue": "my-agent"}}]},
+      "scopeSpans": [{"spans": [{
+        "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
+        "spanId": "00f067aa0ba902b7",
+        "name": "ChatOpenAI.generate",
+        "kind": 3,
+        "startTimeUnixNano": "1726999200000000000",
+        "endTimeUnixNano": "1726999201500000000",
+        "attributes": [
+          {"key": "gen_ai.provider.name", "value": {"stringValue": "openai"}},
+          {"key": "gen_ai.request.model", "value": {"stringValue": "gpt-4o"}},
+          {"key": "gen_ai.usage.input_tokens", "value": {"intValue": 450}},
+          {"key": "gen_ai.usage.output_tokens", "value": {"intValue": 120}}
+        ],
+        "status": {"code": 1}
+      }]}]
+    }]
   }'
 ```
 
-#### Option B: Standard OpenTelemetry Python SDK Exporter
-```python
-from opentelemetry import trace
-from opentelemetry.sdk.trace import TracerProvider
-from opentelemetry.sdk.trace.export import BatchSpanProcessor
-from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
-
-provider = TracerProvider()
-processor = BatchSpanProcessor(OTLPSpanExporter(endpoint="http://127.0.0.1:8000/v1/traces"))
-provider.add_span_processor(processor)
-trace.set_tracer_provider(provider)
-```
-
----
-
-### 3. Ingestion Response & Cryptographic Provenance
-
-Every ingested payload produces an immutable cryptographic record:
-
-```json
-{
-  "status": "SUCCESS",
-  "payload_hash": "8c691b87d84531201caa167b2f9a287e86ab0c76e1aacbdeef52a5d2d23272f6",
-  "byte_size": 1024,
-  "content_type": "application/json",
-  "normalization_version": "v1.28.0",
-  "traces_count": 1,
-  "spans_count": 4,
-  "trace_ids": ["4bf92f3577b34da6a3ce929d0e0e4736"],
-  "errors": [],
-  "duration_ms": 7.4
-}
-```
-
-#### Verifying a Payload Digest
-The `payload_hash` is the exact SHA-256 digest of the raw incoming request bytes:
-```bash
-python -c "import hashlib; print(hashlib.sha256(open('trace.json', 'rb').read()).hexdigest())"
-```
-
----
-
-### 4. Integration Compatibility Matrix
-
-Query the live matrix via `GET http://127.0.0.1:8000/v1/compatibility` or inspect `app/ingestion/compatibility.py`:
-
-| Framework / Exporter | Tested Version | Supported Format | Attributes Observed | Trust Level |
-| :--- | :--- | :--- | :--- | :---: |
-| **LangChain / LangGraph** | `0.2.x / 0.1.x` | `resourceSpans` JSON | `gen_ai.system`, `gen_ai.request.model`, `prompt_tokens`, `completion_tokens` | `T1` |
-| **Claude Desktop / MCP** | Protocol `2024-11-05` | Standard OTLP JSON | `gen_ai.provider.name`, `gen_ai.tool.name`, `tool.call_id`, `tool.status` | `T2` |
-| **CrewAI** | `0.30.x+` | `resourceSpans` JSON | `model_name`, `prompt_tokens`, `completion_tokens`, `agent.role` | `T1` |
-| **Standard OTel Collector**| `v0.98.0+` | Full Protobuf-JSON | `gen_ai.provider.name`, `gen_ai.usage.input_tokens`, `output_tokens` | `T1` |
-
----
-
-### 5. Running Tests & Benchmarks
+### 3. Run Claim-as-Code Gate & Offline Bundle Verification
 
 ```bash
-# Run complete test suite (280 passed)
-pytest
+# Evaluate traces against Claim-as-Code YAML/JSON thresholds
+agd gate --traces tests/fixtures/real_traces/langgraph_trace.json --claims claims.yaml --format markdown
 
-# Run Phase 8 multi-page & SaaS UI route tests
-pytest tests/test_phase8_ui_routes.py -v
-
-# Run local ingestion performance benchmark
-python scripts/benchmark_ingest.py
+# Export a signed Ed25519 diligence bundle and verify it offline
+agd bundle export --traces tests/fixtures/real_traces/langgraph_trace.json --output-dir ./out --sign
+agd verify ./out/diligence_bundle_*.zip
 ```
 
 ---
 
-### 6. Known Limitations & Deferred Capabilities
+## Verification & Test Suites
 
-- **Protobuf Binary Format:** Currently deferred. `application/x-protobuf` returns `415 Unsupported Media Type` with an explicit notice to export as OTLP HTTP/JSON.
-- **Max Batch Size:** Enforces a strict 10 MB per-request limit to prevent denial-of-service or unbounded memory consumption.
-- **Local-First Privacy:** `agd` does not log raw user prompts or confidential model parameters by default. Token metadata, latency, and tool statuses are preserved while sensitive content strings are redacted.
+All test runs isolate database writes away from `agentic_diligence.db` via [tests/conftest.py](tests/conftest.py) and `e2e/start_test_server.py`:
+
+```bash
+# Static lint check
+ruff check app/ tests/
+
+# Backend, engine, security, CLI & MCP suite (322 tests)
+pytest tests/ -q --tb=short
+
+# Playwright E2E + desktop/mobile visual regression (8 specs)
+npx playwright test --reporter=list
+
+# VS Code extension compilation & unit suite (3 tests)
+cd extensions/vscode && npm run compile && npm run test:unit
+```
+
+---
+
+## Known Limitations (`v1.0.0`)
+
+- **OTLP Protobuf Binary:** `application/x-protobuf` is deferred and explicitly returns `415 Unsupported Media Type` with instructions to export OTLP HTTP/JSON.
+- **Upload Size Limits:** Enforces `MAX_UPLOAD_BYTES` (`25 MB` default local file cap / `10 MB` OTLP cap; `2 MB` on the free-tier public Render demo).
+- **Single-Node Rate Limiter & Ephemeral Artifacts:** Rate limiting (`app/ingestion/rate_limit.py`) and async background workers (`app/ingestion/worker.py`) are in-process on v1.0.0; see [TECHNICAL_ARCHITECTURE.md](./docs/TECHNICAL_ARCHITECTURE.md#6-architecture-decision-records-adrs--v100-limits--v11-roadmap) for the v1.1 Redis/S3 scale roadmap.

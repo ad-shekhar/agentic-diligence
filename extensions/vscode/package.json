@@ -2,7 +2,7 @@
   "name": "agentic-diligence",
   "displayName": "Agentic Diligence (AGD)",
   "description": "Epistemic technical due diligence for AI agents: inline blast-radius diagnostics, Claim-as-Code CodeLens scorecards, MCP integration, and signed bundle export.",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "publisher": "ad-shekhar",
   "license": "Apache-2.0",
   "icon": "media/agd-icon.png",

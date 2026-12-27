@@ -1,0 +1,35 @@
+services:
+  - type: web
+    name: agentic-diligence
+    runtime: docker
+    plan: free
+    region: oregon
+    healthCheckPath: /health
+    autoDeploy: true
+    dockerfilePath: ./Dockerfile
+    envVars:
+      - key: PORT
+        value: "10000"
+      - key: DATABASE_URL
+        sync: false # Provide Neon PostgreSQL connection string in Render Dashboard
+      - key: RUN_MIGRATIONS
+        value: "true"
+      - key: AUTO_CREATE_TABLES
+        value: "false"
+      - key: SEED_DEMO_ON_EMPTY
+        value: "true"
+      - key: PUBLIC_DEMO_READONLY
+        value: "true"
+      - key: AUTH_REQUIRED
+        value: "false"
+      # Same-origin UI + API by default (disables wildcard CORS); comma-separate origins if hosting a separate frontend
+      - key: CORS_ALLOW_ORIGINS
+        value: ""
+      - key: AGD_DEFAULT_OUTPUT_DIR
+        value: "/tmp/agd-artifacts"
+      - key: MAX_UPLOAD_BYTES
+        value: "2097152"
+      - key: INGEST_RATE_LIMIT_REQUESTS
+        value: "30"
+      - key: INGEST_RATE_LIMIT_WINDOW_SECONDS
+        value: "60"

@@ -12,6 +12,7 @@ from typing import Dict, Any, List, Optional
 from sqlalchemy.orm import Session
 from sqlalchemy import desc
 
+from app.config import settings
 from app.db.models import IngestionJob, PayloadProvenance, utc_now
 from app.ingestion.otlp_handler import process_otlp_http_bytes
 from app.ingestion.redaction import compute_raw_payload_sha256, sanitize_for_logging
@@ -50,8 +51,9 @@ def ingest_project_telemetry(
     if file_size == 0:
         raise ValueError("Cannot ingest empty payload.")
 
-    if file_size > MAX_FILE_SIZE_BYTES:
-        raise ValueError(f"Payload exceeds maximum allowable size of {MAX_FILE_SIZE_BYTES // (1024*1024)} MB.")
+    max_bytes = min(MAX_FILE_SIZE_BYTES, settings.MAX_UPLOAD_BYTES)
+    if file_size > max_bytes:
+        raise ValueError(f"Payload exceeds maximum allowable size of {max_bytes} bytes.")
 
     # 1. Pre-parsing & Pre-redaction SHA-256 Provenance Fingerprint
     payload_hash = compute_raw_payload_sha256(raw_bytes)

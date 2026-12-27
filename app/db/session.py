@@ -1,24 +1,40 @@
 import logging
+from typing import Any, Dict
 
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import declarative_base, sessionmaker
 
 from app.config import settings
+from app.db.url import is_postgres_url, is_sqlite_url, normalize_database_url
 
 logger = logging.getLogger(__name__)
 
-# SQLite specific connect args: disable same-thread restriction and configure 30s lock timeout
-connect_args = (
-    {"check_same_thread": False, "timeout": 30.0}
-    if settings.DATABASE_URL.startswith("sqlite")
-    else {}
-)
+DATABASE_URL = normalize_database_url(settings.DATABASE_URL)
+
+
+def get_engine_kwargs(db_url: str) -> Dict[str, Any]:
+    """Builds backend-appropriate SQLAlchemy engine arguments for SQLite vs. PostgreSQL (Neon)."""
+    normalized = normalize_database_url(db_url)
+    if is_sqlite_url(normalized):
+        return {
+            "connect_args": {"check_same_thread": False, "timeout": 30.0},
+            "echo": False,
+        }
+    if is_postgres_url(normalized):
+        return {
+            "pool_pre_ping": True,
+            "pool_recycle": 300,
+            "pool_size": 5,
+            "max_overflow": 5,
+            "echo": False,
+        }
+    return {"echo": False}
+
 
 engine = create_engine(
-    settings.DATABASE_URL,
-    connect_args=connect_args,
-    echo=False,
+    DATABASE_URL,
+    **get_engine_kwargs(DATABASE_URL),
 )
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
@@ -53,7 +69,8 @@ def init_db():
     from app.db import models  # noqa: F401
     from app.db.models import DEFAULT_ORG_ID, Organization
 
-    Base.metadata.create_all(bind=engine)
+    if settings.AUTO_CREATE_TABLES:
+        Base.metadata.create_all(bind=engine)
 
     # Seed default organization row for local/demo compatibility
     seed_db = SessionLocal()
@@ -74,7 +91,7 @@ def init_db():
         seed_db.close()
 
     # Ensure SQLite backward compatibility with dynamic column migrations and WAL mode
-    if not settings.DATABASE_URL.startswith("sqlite"):
+    if not is_sqlite_url(DATABASE_URL):
         return
 
     with engine.connect() as conn:

@@ -4,6 +4,7 @@ import zipfile
 import hashlib
 from typing import Dict, Any, Optional, Union
 
+from app.config import resolve_output_subdir
 from app.reporting.signing import sign_manifest_ed25519, verify_manifest_ed25519
 
 
@@ -26,7 +27,7 @@ def create_diligence_bundle(
     company_slug = company_name.lower().replace(" ", "_").replace("(", "").replace(")", "")
 
     if not output_zip_path:
-        output_zip_path = f"diligence_package_{company_slug}.zip"
+        output_zip_path = resolve_output_subdir(f"diligence_package_{company_slug}.zip")
 
     os.makedirs(os.path.dirname(os.path.abspath(output_zip_path)), exist_ok=True)
 

@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.analysis.metrics_engine import compute_diligence_metrics
 from app.analysis.task_segmentation import segment_trace
 from app.api.v1.shared import resolve_scoped_company_id, resolve_scoped_project
+from app.config import settings
 from app.db.models import Claim, Company, Tenant
 from app.db.session import get_db
 from app.ingestion.normalizer import normalize_span_payload
@@ -116,10 +117,11 @@ async def ingest_project_telemetry_route(
                 status_code=400, detail="Must provide either an uploaded file or JSON payload."
             )
 
-        if len(raw_bytes) > MAX_FILE_SIZE_BYTES:
+        max_bytes = min(MAX_FILE_SIZE_BYTES, settings.MAX_UPLOAD_BYTES)
+        if len(raw_bytes) > max_bytes:
             raise HTTPException(
                 status_code=400,
-                detail=f"Payload exceeds maximum allowable size of {MAX_FILE_SIZE_BYTES // (1024 * 1024)} MB.",
+                detail=f"Payload exceeds maximum allowable size of {max_bytes} bytes.",
             )
 
         if should_process_async(raw_bytes, filename=filename):

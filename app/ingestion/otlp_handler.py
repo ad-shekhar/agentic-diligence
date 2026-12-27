@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 from typing import Dict, Any, List, Optional, Tuple
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.ingestion.schema import NormalizedSpan, IngestionResult, NormalizationVersion
 from app.ingestion.normalizer import normalize_span_payload, flatten_otlp_attributes
 from app.ingestion.redaction import (
@@ -121,8 +122,14 @@ def process_otlp_http_bytes(
 
     # 1. Size Validation
     byte_size = len(raw_bytes)
-    if byte_size > MAX_PAYLOAD_SIZE_BYTES:
-        raise PayloadTooLargeError(f"Payload size {byte_size} bytes exceeds 10 MB limit.")
+    max_bytes = min(MAX_PAYLOAD_SIZE_BYTES, settings.MAX_UPLOAD_BYTES)
+    if byte_size > max_bytes:
+        limit_label = (
+            f"{max_bytes // (1024 * 1024)} MB"
+            if max_bytes >= 1024 * 1024 and max_bytes % (1024 * 1024) == 0
+            else f"{max_bytes} byte"
+        )
+        raise PayloadTooLargeError(f"Payload size {byte_size} bytes exceeds {limit_label} limit.")
 
     # 2. Compute Raw Pre-Redaction Provenance Hash
     payload_hash = raw_payload_hash_override or compute_raw_payload_hash(raw_bytes)

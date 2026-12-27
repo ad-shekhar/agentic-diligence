@@ -48,3 +48,8 @@ node_modules/
 playwright-report/
 test-results/
 blob-report/
+
+# Neon CLI (local credentials & generated config)
+.neon
+.env.local
+neon.ts

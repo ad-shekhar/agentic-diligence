@@ -86,6 +86,17 @@ agd bundle export --traces tests/fixtures/real_traces/langgraph_trace.json --out
 agd verify ./out/diligence_bundle_*.zip
 ```
 
+### 4. IDE Extension (`.vsix` for VS Code & Cursor)
+
+Download `agentic-diligence-1.0.0.vsix` from [GitHub Releases](https://github.com/ad-shekhar/agentic-diligence/releases) (or package locally via `npm run package` in `extensions/vscode`) and install in one command:
+
+```bash
+code --install-extension agentic-diligence-1.0.0.vsix    # VS Code
+cursor --install-extension agentic-diligence-1.0.0.vsix  # Cursor
+```
+
+See [extensions/vscode/README.md](extensions/vscode/README.md) for inline rules (`AGD001`–`AGD003`), CodeLens scorecards, and MCP config copy actions.
+
 ---
 
 ## Verification & Test Suites

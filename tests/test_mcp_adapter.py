@@ -5,10 +5,8 @@ Validates MCP JSON-RPC 2.0 message parsing, lifecycle disambiguation,
 and epistemic unknown handling for unanswered tool requests.
 """
 
-import hashlib
 import json
 import pytest
-from datetime import datetime, timezone
 
 from app.adapters.mcp import McpEvidenceAdapter, McpLifecycleState
 from app.adapters.base import AdapterCapability

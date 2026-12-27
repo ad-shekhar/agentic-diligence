@@ -23,6 +23,7 @@ for suffix in ("", "-wal", "-shm"):
         os.remove(candidate)
 
 os.environ["DATABASE_URL"] = f"sqlite:///{e2e_db_path.replace(os.sep, '/')}"
+os.environ["AGD_DEFAULT_OUTPUT_DIR"] = os.path.join(artifacts_dir, "e2e_reports")
 
 if __name__ == "__main__":
     uvicorn.run("app.main:app", host="127.0.0.1", port=8109, log_level="warning")

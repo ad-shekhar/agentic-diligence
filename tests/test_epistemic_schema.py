@@ -8,17 +8,16 @@ Validates Gate 1 exit criteria:
 - Seeded-failure ground-truth benchmark accuracy
 """
 
-import pytest
 from app.epistemic.tags import (
     EpistemicTag, TrustLevel, VerificationVerdict,
     ConfidenceBounds, EpistemicValue, compute_autonomy_bounds
 )
 from app.epistemic.claims import (
     ClaimSchema, ClaimDimension, ComparisonOperator,
-    ClaimVerificationResult, verify_claim_against_evidence
+    verify_claim_against_evidence
 )
 from app.benchmarks.ground_truth import (
-    BenchmarkType, GroundTruthResult, generate_ground_truth_benchmark
+    BenchmarkType, generate_ground_truth_benchmark
 )
 
 def test_epistemic_tags_enumeration():

@@ -65,6 +65,7 @@ def test_provenance_envelope_serialization():
 
     # Must be valid JSON
     parsed = json.loads(canonical_compact)
+    assert json.loads(canonical_pretty) == parsed
     assert parsed["adapter_id"] == "test_adapter"
 
     # Keys must be alphabetically sorted

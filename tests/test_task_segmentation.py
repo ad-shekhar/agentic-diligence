@@ -14,11 +14,9 @@ Verifies:
   - to_dict() serialization roundtrip
 """
 
-import pytest
 from datetime import datetime, timedelta
 from app.analysis.task_segmentation import (
     TaskOutcome,
-    TraceSegmentationResult,
     aggregate_autonomy_across_traces,
     segment_trace,
 )

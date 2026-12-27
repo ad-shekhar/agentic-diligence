@@ -15,34 +15,24 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
 
-from app.adapters.base import AdapterCapability, ProvenanceEnvelope
+from app.adapters.base import ProvenanceEnvelope
 from app.adapters.pipeline import UnifiedVerificationPipeline
 from app.adapters.registry import (
-    EvidenceRecord,
     EvidenceStatus,
     SourceType,
     UnifiedEvidenceRegistry,
 )
 from app.db.models import (
-    Company,
     DurableEvidenceRecord,
-    PayloadProvenance,
-    Tenant,
-    TenantApiKey,
 )
-from app.db.session import Base, SessionLocal, get_db, init_db
+from app.db.session import SessionLocal, init_db
 from app.epistemic.claims import ClaimDimension, ClaimSchema, ComparisonOperator
 from app.epistemic.tags import EpistemicTag, TrustLevel, VerificationVerdict
 from app.ingestion.schema import NormalizedSpan
 from app.main import app
 from app.security.auth import (
-    AuthenticatedContext,
     create_test_api_key,
-    generate_api_key,
-    hash_api_key,
 )
 
 

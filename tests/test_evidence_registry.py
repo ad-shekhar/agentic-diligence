@@ -8,7 +8,6 @@ deterministic evidence IDs, duplicate detection, and provenance tracking.
 import hashlib
 import json
 import pytest
-from datetime import datetime, timezone
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
@@ -20,7 +19,7 @@ from app.adapters.registry import (
     UnifiedEvidenceRegistry,
     compute_deterministic_evidence_id,
 )
-from app.epistemic.tags import EpistemicTag, TrustLevel
+from app.epistemic.tags import EpistemicTag
 
 
 @pytest.fixture

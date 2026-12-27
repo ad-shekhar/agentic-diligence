@@ -18,13 +18,10 @@ import pytest
 from app.adapters.registry import (
     UnifiedEvidenceRegistry,
     SourceType,
-    EvidenceStatus,
-    compute_deterministic_evidence_id,
 )
 from app.adapters.correlation import (
     EvidenceCorrelationEngine,
     AnomalyType,
-    CorrelatedTrace,
 )
 from app.epistemic.tags import EpistemicTag, TrustLevel
 
@@ -77,7 +74,7 @@ def test_correlate_causal_sorting_out_of_order(engine, registry):
         ]
     }).encode("utf-8")
 
-    receipt = registry.register_payload(payload, source_type=SourceType.OTLP)
+    registry.register_payload(payload, source_type=SourceType.OTLP)
     records = registry.get_records(trace_id="trace-order-01")
 
     correlated = engine.correlate_records(records)

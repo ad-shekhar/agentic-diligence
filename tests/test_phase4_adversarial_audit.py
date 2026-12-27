@@ -5,8 +5,6 @@ Reproduces and verifies findings ADV-001 through ADV-007.
 
 import os
 import json
-import pytest
-from click.testing import CliRunner
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -14,13 +12,10 @@ from app.epistemic.tags import EpistemicTag, TrustLevel, VerificationVerdict, Co
 from app.epistemic.claims import ClaimDimension, ComparisonOperator, ClaimSchema
 from app.evidence.claim_matrix import evaluate_single_claim
 from app.reporting.manifest import (
-    ArtifactEntry, SerializationMethod, VerificationStatus,
-    canonicalize_json, compute_canonical_sha256, build_evidence_manifest,
+    VerificationStatus,
     verify_bundle_integrity
 )
-from app.db.session import SessionLocal, init_db
-from app.aibom.generator import generate_native_aibom, export_cyclonedx_aibom, validate_cyclonedx_schema
-from cli import cli
+from app.aibom.generator import generate_native_aibom
 
 
 client = TestClient(app)

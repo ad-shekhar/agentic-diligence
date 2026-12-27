@@ -23,7 +23,6 @@ from sqlalchemy.orm import Session
 
 from app.main import app
 from app.db.session import SessionLocal, init_db
-from app.db.models import Project, Assessment, Report, IngestionJob, Finding, ProjectActivity
 
 
 @pytest.fixture(autouse=True)
@@ -116,7 +115,7 @@ def test_complete_end_to_end_diligence_journey(client, db: Session):
     assert create_res.status_code == 201, f"Project creation failed: {create_res.text}"
     project = create_res.json()
     project_id = project["id"]
-    company_id = project["company_id"]
+    assert project["company_id"]
     assert project["status"] == "ACTIVE"
     assert project["target_system"] == "RegLegal AI v3.2"
 
@@ -136,7 +135,7 @@ def test_complete_end_to_end_diligence_journey(client, db: Session):
     assert ingest_data["status"] == "SUCCESS"
     assert ingest_data["spans_count"] == 2
     assert ingest_data["traces_count"] == 1
-    payload_hash = ingest_data["payload_hash"]
+    assert ingest_data["payload_hash"]
 
     # --------------------------------------------------------------------------
     # STAGE 3: Duplicate Interception Verification

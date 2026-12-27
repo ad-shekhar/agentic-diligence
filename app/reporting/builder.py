@@ -47,7 +47,7 @@ def build_due_diligence_report(
         raise ValueError(f"Company {company_id} not found")
         
     if not output_dir:
-        output_dir = "."
+        output_dir = os.getenv("AGD_DEFAULT_OUTPUT_DIR", ".")
     os.makedirs(output_dir, exist_ok=True)
     
     # 1. Deterministic Analytical Engines

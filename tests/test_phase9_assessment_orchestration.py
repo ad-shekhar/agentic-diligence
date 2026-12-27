@@ -10,8 +10,6 @@ Validates:
 - Findings register querying and filtering
 """
 
-import io
-import json
 import uuid
 import pytest
 from unittest.mock import patch
@@ -20,8 +18,6 @@ from sqlalchemy.orm import Session
 
 from app.main import app
 from app.db.session import SessionLocal, init_db
-from app.db.models import Project, Assessment, AssessmentEngineExecution, Finding
-from app.assessment.orchestrator import AssessmentOrchestrator
 
 
 @pytest.fixture(autouse=True)

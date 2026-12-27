@@ -19,10 +19,9 @@ Findings addressed:
 
 import pytest
 from datetime import datetime, timedelta
-from typing import List
 
 from app.analysis.task_segmentation import segment_trace, TaskOutcome
-from app.analysis.metrics_engine import compute_diligence_metrics, _compute_hhi
+from app.analysis.metrics_engine import compute_diligence_metrics
 from app.epistemic.tags import (
     EpistemicTag, TrustLevel, ConfidenceBounds, EpistemicValue,
     compute_autonomy_bounds, VerificationVerdict

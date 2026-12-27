@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.main import app
 from app.db.session import SessionLocal, init_db
-from app.db.models import Project, IngestionJob, PayloadProvenance, Trace
+from app.db.models import IngestionJob
 
 
 @pytest.fixture(autouse=True)

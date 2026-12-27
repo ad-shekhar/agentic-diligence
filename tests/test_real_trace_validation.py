@@ -5,7 +5,6 @@ and cryptographic provenance using sanitized real traces from LangGraph and Clau
 """
 
 import os
-import json
 import hashlib
 import pytest
 from sqlalchemy import create_engine
@@ -13,7 +12,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app.db.session import Base
 from app.db.models import Company, Tenant, Trace, Span
-from app.ingestion.otlp_handler import process_otlp_http_bytes, compute_raw_payload_hash
+from app.ingestion.otlp_handler import process_otlp_http_bytes
 from app.ingestion.compatibility import INTEGRATION_MATRIX
 
 FIXTURES_DIR = os.path.join(os.path.dirname(__file__), "fixtures", "real_traces")

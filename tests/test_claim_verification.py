@@ -1,4 +1,3 @@
-import pytest
 from app.db.models import VerificationStatus, ConfidenceLevel
 from app.evidence.verifier import verify_autonomy_claim, verify_economics_claim, verify_dependency_claim
 

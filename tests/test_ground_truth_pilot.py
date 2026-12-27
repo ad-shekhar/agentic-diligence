@@ -5,9 +5,7 @@ Validates the 7 deterministic pilot scenarios, empirical ground-truth verificati
 and enforces that False-Positive Verification Rate (FPVR) is strictly 0.0%.
 """
 
-import pytest
 from app.adapters.pilot import (
-    PilotScenarioType,
     run_ground_truth_pilot,
     execute_scenario,
     _generate_autonomous_scenario,

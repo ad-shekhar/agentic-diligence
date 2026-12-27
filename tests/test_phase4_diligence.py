@@ -4,32 +4,23 @@ Canonical Reports, Manifest Integrity, CycloneDX Validation, API & CLI.
 """
 
 import os
-import json
-import pytest
 from click.testing import CliRunner
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.db.session import SessionLocal, init_db
-from app.db.models import Company, Trace, Span, Claim, PayloadProvenance
 from app.epistemic.tags import EpistemicTag, TrustLevel, VerificationVerdict, ConfidenceBounds, EpistemicValue
 from app.epistemic.claims import ClaimDimension, ComparisonOperator, ClaimSchema
 from app.evidence.claim_matrix import (
-    ClaimVerificationMatrix, ClaimVerificationMatrixEntry,
-    EvidenceReference, evaluate_single_claim, generate_claim_verification_matrix
+    evaluate_single_claim, generate_claim_verification_matrix
 )
 from app.reporting.manifest import (
-    ArtifactEntry, ArtifactType, SerializationMethod, VerificationStatus,
+    ArtifactEntry, SerializationMethod, VerificationStatus,
     canonicalize_json, compute_canonical_sha256, compute_sha256_bytes,
     build_evidence_manifest, verify_bundle_integrity
 )
 from app.reporting.canonical_report import (
     build_canonical_diligence_report, render_markdown_diligence_report,
-    DiligenceVerdict, EpistemicConfidence
-)
-from app.reporting.service import (
-    assemble_company_evidence, load_company_claims,
-    assemble_canonical_diligence_report_package, compile_diligence_bundle_on_disk
+    DiligenceVerdict
 )
 from app.aibom.schema import NativeAIBOM, ModelAsset, ToolAsset
 from app.aibom.generator import export_cyclonedx_aibom, validate_cyclonedx_schema

@@ -4,16 +4,11 @@ Validates OpenTelemetry GenAI v1.28.0 attributes, legacy aliases, conflict resol
 zero-token vs absent-token handling, and unmapped attribute preservation.
 """
 
-import pytest
-from datetime import datetime
 from app.ingestion.normalizer import (
     normalize_span_payload,
-    flatten_otlp_attributes,
-    extract_otlp_attribute_value,
-    SUPPORTED_CONVENTION_VERSION
+    flatten_otlp_attributes
 )
-from app.ingestion.schema import NormalizedSpan, NormalizationVersion
-from app.epistemic.tags import EpistemicTag, TrustLevel
+from app.ingestion.schema import NormalizationVersion
 
 def test_flatten_otlp_attributes_list():
     raw_list = [

@@ -531,11 +531,11 @@ function setupDemoModal() {
     modal.style.display = "flex";
     if (videoPlayer) {
       videoPlayer.currentTime = 0;
-      videoPlayer.play().catch(e => console.log(e));
+      videoPlayer.play().catch(() => {});
     }
     if (audioPlayer) {
       audioPlayer.currentTime = 0;
-      audioPlayer.play().catch(e => console.log(e));
+      audioPlayer.play().catch(() => {});
     }
   };
 

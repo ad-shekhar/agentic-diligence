@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.main import app
 from app.db.session import SessionLocal, init_db
-from app.db.models import Project, Company, Tenant, ProjectActivity
+from app.db.models import Project, ProjectActivity
 
 
 @pytest.fixture(autouse=True)

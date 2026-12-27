@@ -871,6 +871,22 @@ def gate_cli(traces, claims, baseline, output_format, fail_on):
     sys.exit(result["exit_code"])
 
 
+@cli.group("db")
+def db_group():
+    """Database maintenance and clean demo seeding utilities."""
+    pass
+
+
+@db_group.command("reset")
+@click.option("--seed-demo/--no-seed-demo", default=True, show_default=True, help="Seed 3 clean AcmeAI benchmark projects after reset")
+def cmd_db_reset(seed_demo):
+    """Wipes stale test records from the workspace DB and optionally seeds clean demo projects."""
+    from app.db.reset import reset_and_seed_dev_db
+
+    res = reset_and_seed_dev_db(seed_demo=seed_demo)
+    click.echo(json.dumps(res, indent=2))
+
+
 def main():
     """Console script entry point (`agd`)."""
     cli()

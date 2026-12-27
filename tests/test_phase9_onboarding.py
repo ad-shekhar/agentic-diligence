@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.main import app
 from app.db.session import SessionLocal, init_db
-from app.db.models import Project, Company, Trace
+from app.db.models import Trace
 
 
 @pytest.fixture(autouse=True)
@@ -63,7 +63,7 @@ def test_onboarding_custom_target_path(client, db: Session):
     response = client.post("/api/v1/projects", json=payload)
     assert response.status_code == 201
     proj_data = response.json()
-    proj_id = proj_data["id"]
+    assert proj_data["id"]
     comp_id = proj_data["company_id"]
 
     # Verify that company has 0 traces - ZERO mock data injected!

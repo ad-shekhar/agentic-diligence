@@ -67,7 +67,14 @@ def ensure_acmeai_sample_company_id(db: Session) -> str:
     """Finds an existing AcmeAI Scenario A benchmark company with traces, or generates one on demand."""
     candidates = (
         db.query(Company)
-        .filter(Company.name == "AcmeAI Target (SCENARIO_A)")
+        .filter(
+            Company.name.in_(
+                [
+                    "AcmeAI Target (SCENARIO_A)",
+                    "AcmeAI — Tier-1 Customer Support Agent",
+                ]
+            )
+        )
         .order_by(Company.created_at.desc())
         .all()
     )

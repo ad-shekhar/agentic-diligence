@@ -19,7 +19,6 @@ Also verifies:
   - to_dict() serialization
 """
 
-import pytest
 from datetime import datetime, timedelta
 from app.analysis.task_segmentation import segment_trace
 from app.analysis.metrics_engine import compute_diligence_metrics

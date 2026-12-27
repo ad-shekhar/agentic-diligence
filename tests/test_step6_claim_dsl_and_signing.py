@@ -8,7 +8,6 @@ Step 6 Verification Suite:
 """
 
 from datetime import datetime, timedelta, timezone
-import json
 import uuid
 import zipfile
 

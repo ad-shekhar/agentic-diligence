@@ -10,9 +10,6 @@ Validates:
 - Project-level report catalog listing
 """
 
-import os
-import io
-import json
 import uuid
 import pytest
 from fastapi.testclient import TestClient
@@ -20,7 +17,6 @@ from sqlalchemy.orm import Session
 
 from app.main import app
 from app.db.session import SessionLocal, init_db
-from app.db.models import Project, Report, Assessment
 
 
 @pytest.fixture(autouse=True)

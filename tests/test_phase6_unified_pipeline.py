@@ -19,7 +19,6 @@ Also verifies the End-to-End REST API endpoints (/api/v1/evidence/*).
 """
 
 import json
-from datetime import datetime, timezone, timedelta
 import pytest
 from starlette.testclient import TestClient
 
@@ -35,7 +34,6 @@ from app.adapters.correlation import (
 )
 from app.adapters.pipeline import (
     UnifiedVerificationPipeline,
-    VerificationPipelineResult,
 )
 from app.adapters.otlp import MAX_PAYLOAD_SIZE_BYTES, IngestionError, PayloadTooLargeError
 from app.epistemic.claims import (
@@ -45,7 +43,6 @@ from app.epistemic.claims import (
 )
 from app.epistemic.tags import (
     EpistemicTag,
-    TrustLevel,
     VerificationVerdict,
 )
 

@@ -80,3 +80,37 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 14
+
+  vscode-extension:
+    name: VS Code Extension Build & Package (.vsix)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: extensions/vscode/package-lock.json
+
+      - name: Install extension dependencies
+        working-directory: extensions/vscode
+        run: npm ci
+
+      - name: Compile, typecheck, and run unit tests
+        working-directory: extensions/vscode
+        run: npm run compile && npm run test:unit && npx tsc --noEmit
+
+      - name: Package .vsix extension
+        working-directory: extensions/vscode
+        run: npx --yes @vscode/vsce package --no-dependencies
+
+      - name: Upload .vsix build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: agd-vscode-extension-vsix
+          path: extensions/vscode/*.vsix
+          retention-days: 14

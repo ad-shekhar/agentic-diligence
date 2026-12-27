@@ -2,15 +2,32 @@
   "name": "agentic-diligence",
   "displayName": "Agentic Diligence (AGD)",
   "description": "Epistemic technical due diligence for AI agents: inline blast-radius diagnostics, Claim-as-Code CodeLens scorecards, MCP integration, and signed bundle export.",
-  "version": "0.1.0",
-  "publisher": "agentic-diligence",
+  "version": "1.0.0",
+  "publisher": "ad-shekhar",
+  "license": "Apache-2.0",
+  "icon": "media/agd-icon.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ad-shekhar/agentic-diligence.git"
+  },
+  "homepage": "https://agentic-diligence.onrender.com",
+  "bugs": {
+    "url": "https://github.com/ad-shekhar/agentic-diligence/issues"
+  },
   "engines": {
     "vscode": "^1.85.0"
   },
   "categories": [
     "Linters",
-    "Testing",
+    "Programming Languages",
     "Other"
+  ],
+  "keywords": [
+    "ai-agents",
+    "due-diligence",
+    "mcp",
+    "opentelemetry",
+    "security"
   ],
   "activationEvents": [
     "onLanguage:python",
@@ -104,6 +121,8 @@
     }
   },
   "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "package": "npx --yes @vscode/vsce package --no-dependencies",
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
     "check": "tsc --noEmit",

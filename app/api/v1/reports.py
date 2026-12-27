@@ -10,6 +10,7 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from sqlalchemy.orm import Session
 
 from app.analysis.memo import generate_investment_committee_memo
+from app.config import resolve_output_subdir
 from app.api.v1.shared import (
     ensure_acmeai_sample_company_id,
     resolve_scoped_company_id,
@@ -364,7 +365,7 @@ def build_and_sign_diligence_bundle_route(
     out_dir = (
         validate_safe_path(str(raw_out_dir), param_name="output_dir")
         if raw_out_dir
-        else os.path.join(".", "bundles", company_id)
+        else resolve_output_subdir("bundles", company_id)
     )
     os.makedirs(out_dir, exist_ok=True)
 
@@ -490,7 +491,7 @@ def create_company_bundle(
         if raw_out_dir:
             out_dir = validate_safe_path(raw_out_dir, param_name="output_dir")
         else:
-            out_dir = os.path.join(".", "bundles", company_id)
+            out_dir = resolve_output_subdir("bundles", company_id)
 
         is_synth = payload.get("is_synthetic", False)
         res = compile_diligence_bundle_on_disk(db, company_id, out_dir, is_synthetic=is_synth)
@@ -570,7 +571,7 @@ def download_acmeai_sample_ic_memo_pdf(db: Session = Depends(get_db)):
             filename="acmeai_ic_memo_sample.pdf",
         )
 
-    sample_dir = os.path.join(".", "artifacts", "samples", "acmeai")
+    sample_dir = resolve_output_subdir("artifacts", "samples", "acmeai")
     package = build_due_diligence_report(db, company_id, output_dir=sample_dir)
     pdf_path = package.get("pdf_path")
     if pdf_path and os.path.exists(str(pdf_path)):

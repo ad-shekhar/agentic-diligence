@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from typing import Dict, Any
 from sqlalchemy.orm import Session
 
+from app.config import get_default_output_dir
 from app.db.models import Company, Report, Claim, Trace
 from app.analysis.intervention import analyze_human_intervention
 from app.analysis.economics import analyze_unit_economics
@@ -47,7 +48,7 @@ def build_due_diligence_report(
         raise ValueError(f"Company {company_id} not found")
         
     if not output_dir:
-        output_dir = os.getenv("AGD_DEFAULT_OUTPUT_DIR", ".")
+        output_dir = get_default_output_dir()
     os.makedirs(output_dir, exist_ok=True)
     
     # 1. Deterministic Analytical Engines

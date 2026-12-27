@@ -10,10 +10,12 @@ from datetime import datetime, timezone
 import enum
 import hashlib
 import logging
+import re
 import secrets
 from typing import Callable, List, Optional, Tuple, Union
 
 from fastapi import Depends, HTTPException, Request, Security
+from fastapi.responses import JSONResponse
 from fastapi.security import APIKeyHeader, HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -36,6 +38,77 @@ class Role(str, enum.Enum):
 
 
 VALID_ROLES = {r.value for r in Role}
+
+_STATELESS_DEMO_POST_PATHS = {
+    "/api/v1/packages/verify",
+    "/api/v1/bundles/verify",
+    "/api/v1/traces/segment",
+    "/api/v1/traces/metrics",
+}
+_STATELESS_DEMO_POST_RE = re.compile(r"^/api/v1/companies/[^/]+/stress-test$")
+
+
+def is_stateless_demo_post(path: str) -> bool:
+    """Returns True for stateless POST endpoints safe to execute in public demo read-only mode."""
+    clean = path.rstrip("/") or "/"
+    return clean in _STATELESS_DEMO_POST_PATHS or bool(_STATELESS_DEMO_POST_RE.match(clean))
+
+
+def check_public_demo_write_access(request: Request, db: Session) -> Optional[JSONResponse]:
+    """
+    Enforces PUBLIC_DEMO_READONLY mode on state-mutating HTTP requests.
+    Allows read-only verbs, stateless verification/stress-test POSTs, and authenticated
+    Admin/Auditor credentials; rejects unauthenticated or Viewer/IngestKey writes with 403 JSON.
+    """
+    if not settings.PUBLIC_DEMO_READONLY:
+        return None
+
+    if request.method not in {"POST", "PUT", "PATCH", "DELETE"}:
+        return None
+
+    if request.method == "POST" and is_stateless_demo_post(request.url.path):
+        return None
+
+    raw_key = request.headers.get("x-api-key")
+    if not raw_key:
+        auth_header = request.headers.get("authorization", "")
+        if auth_header.lower().startswith("bearer "):
+            raw_key = auth_header[7:].strip()
+
+    if raw_key:
+        try:
+            ctx = _authenticate_raw_key(raw_key, db)
+        except HTTPException as exc:
+            return JSONResponse(
+                status_code=exc.status_code,
+                content={"detail": exc.detail, "mode": "PUBLIC_DEMO_READONLY"},
+                headers=dict(exc.headers or {}),
+            )
+
+        if ctx.role in {Role.ADMIN.value, Role.AUDITOR.value}:
+            return None
+
+        return JSONResponse(
+            status_code=403,
+            content={
+                "detail": (
+                    f"Forbidden: Role '{ctx.role}' cannot perform mutating operations "
+                    "while PUBLIC_DEMO_READONLY=true."
+                ),
+                "mode": "PUBLIC_DEMO_READONLY",
+            },
+        )
+
+    return JSONResponse(
+        status_code=403,
+        content={
+            "detail": (
+                "Public demo is running in read-only mode. State-mutating requests require "
+                "an authenticated Admin or Auditor API key."
+            ),
+            "mode": "PUBLIC_DEMO_READONLY",
+        },
+    )
 
 
 def hash_api_key(raw_key: str) -> str:

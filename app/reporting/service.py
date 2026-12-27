@@ -419,6 +419,7 @@ def generate_project_report(
     """
     Compiles an immutable due diligence package snapshot and persists Report record in DB.
     """
+    from app.config import resolve_output_subdir
     from app.db.models import Report
     from app.projects.service import get_project_by_id_or_company, log_project_activity
     from app.reporting.builder import build_due_diligence_report
@@ -429,7 +430,7 @@ def generate_project_report(
 
     company_id = project.company_id
     if not output_dir:
-        output_dir = os.path.join("reports", str(company_id))
+        output_dir = resolve_output_subdir("reports", str(company_id))
     os.makedirs(output_dir, exist_ok=True)
 
     package = build_due_diligence_report(

@@ -5,12 +5,15 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.api.routes import router
 from app.api.v1.shared import resolve_scoped_company_id
-from app.config import settings
+from app.config import get_cors_origins, settings
 from app.db.models import Company, Tenant
+from app.db.reset import seed_demo_if_empty
 from app.db.session import get_db, init_db
 from app.ingestion.compatibility import get_compatibility_matrix
 from app.ingestion.otlp_handler import (
@@ -22,13 +25,21 @@ from app.ingestion.rate_limit import check_ingest_rate_limit
 from app.ingestion.redaction import sanitize_for_logging
 from app.ingestion.worker import default_ingestion_queue, should_process_async
 from app.security.audit import record_audit_log
-from app.security.auth import AuthenticatedContext, Role, ensure_organization, require_roles
+from app.security.auth import (
+    AuthenticatedContext,
+    Role,
+    check_public_demo_write_access,
+    ensure_organization,
+    require_roles,
+)
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    """Initialize database schema on application startup."""
+    """Initialize database schema and optional idempotent demo seed on startup."""
     init_db()
+    if settings.SEED_DEMO_ON_EMPTY:
+        seed_demo_if_empty()
     yield
 
 
@@ -40,13 +51,55 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+_cors_origins = get_cors_origins()
+if _cors_origins:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=_cors_origins,
+        allow_credentials=(_cors_origins != ["*"]),
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+
+@app.middleware("http")
+async def public_demo_readonly_middleware(request: Request, call_next):
+    if settings.PUBLIC_DEMO_READONLY and request.method in {"POST", "PUT", "PATCH", "DELETE"}:
+        db_provider = app.dependency_overrides.get(get_db, get_db)
+        db_gen = db_provider()
+        db = next(db_gen)
+        try:
+            blocked = check_public_demo_write_access(request, db)
+            if blocked is not None:
+                return blocked
+        finally:
+            try:
+                next(db_gen, None)
+            except Exception:
+                db.close()
+    return await call_next(request)
+
+
+@app.get("/health")
+def health_check(db: Session = Depends(get_db)):
+    """Readiness & liveness check verifying FastAPI and database connectivity."""
+    try:
+        db.execute(text("SELECT 1"))
+        return {
+            "status": "ok",
+            "database": "ok",
+            "version": settings.VERSION,
+            "mode": "public_demo_readonly" if settings.PUBLIC_DEMO_READONLY else "standard",
+        }
+    except SQLAlchemyError as exc:
+        return JSONResponse(
+            status_code=503,
+            content={
+                "status": "degraded",
+                "database": "unavailable",
+                "detail": sanitize_for_logging(str(exc)),
+            },
+        )
 
 # Mount static assets & Jinja2 template engine
 _ui_dir = os.path.join(os.path.dirname(__file__), "ui")
@@ -85,9 +138,10 @@ async def otlp_traces_endpoint(
 
     ct_clean = content_type.split(";")[0].strip().lower()
     is_json_ct = ct_clean in ["application/json", "application/x-json", "text/json", ""]
+    max_otlp_bytes = min(MAX_PAYLOAD_SIZE_BYTES, settings.MAX_UPLOAD_BYTES)
     if (
         is_json_ct
-        and len(raw_bytes) <= MAX_PAYLOAD_SIZE_BYTES
+        and len(raw_bytes) <= max_otlp_bytes
         and should_process_async(raw_bytes)
     ):
         effective_company_id = company_id

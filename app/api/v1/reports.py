@@ -3,7 +3,7 @@
 import hashlib
 import json
 import os
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Optional, cast
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
@@ -185,8 +185,9 @@ def get_diligence_package(
             .order_by(Report.created_at.desc())
             .first()
         )
-        if report and report.summary_json:
-            pkg_data = dict(report.summary_json)
+        summary = cast(Optional[Dict[str, Any]], report.summary_json) if report else None
+        if isinstance(summary, dict):
+            pkg_data = dict(summary)
         else:
             pkg_data = build_due_diligence_report(db, target_comp_id)
 

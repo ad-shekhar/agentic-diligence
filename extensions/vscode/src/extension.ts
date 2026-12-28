@@ -1,8 +1,10 @@
+import * as fs from "fs";
 import * as path from "path";
 import * as vscode from "vscode";
 import {
   buildMcpClientConfigJson,
   createInconclusiveScorecard,
+  resolveSettingPath,
   runAgdExportSignedBundle,
   runAgdGate,
   runAgdVerifyBundle,
@@ -12,19 +14,20 @@ import { registerDiagnostics } from "./diagnostics";
 import { AgdSidebarProvider } from "./sidebar";
 import { AgdConfiguration, CachedScorecard } from "./types";
 
-function getAgdConfig(): AgdConfiguration {
-  const cfg = vscode.workspace.getConfiguration("agd");
-  return {
-    cliPath: cfg.get<string>("cliPath", "agd") || "agd",
-    mcpPath: cfg.get<string>("mcpPath", "agd-mcp") || "agd-mcp",
-    tracesPath: cfg.get<string>("tracesPath", "") || "",
-    claimsPath: cfg.get<string>("claimsPath", "") || "",
-  };
-}
-
 function getWorkspaceRoot(): string | undefined {
   const folders = vscode.workspace.workspaceFolders;
   return folders && folders.length > 0 ? folders[0].uri.fsPath : undefined;
+}
+
+function getAgdConfig(): AgdConfiguration {
+  const cfg = vscode.workspace.getConfiguration("agd");
+  const root = getWorkspaceRoot();
+  return {
+    cliPath: resolveSettingPath(cfg.get<string>("cliPath", "agd") || "agd", root) || "agd",
+    mcpPath: resolveSettingPath(cfg.get<string>("mcpPath", "agd-mcp") || "agd-mcp", root) || "agd-mcp",
+    tracesPath: resolveSettingPath(cfg.get<string>("tracesPath", "") || "", root),
+    claimsPath: resolveSettingPath(cfg.get<string>("claimsPath", "") || "", root),
+  };
 }
 
 export function activate(context: vscode.ExtensionContext): void {
@@ -48,6 +51,53 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.window.registerTreeDataProvider("agdScorecardView", sidebarProvider),
     vscode.languages.registerCodeLensProvider(selector, lensAndHover),
     vscode.languages.registerHoverProvider(selector, lensAndHover)
+  );
+
+  const evaluateConfiguredGate = async (silent: boolean): Promise<void> => {
+    const cfg = getAgdConfig();
+    const root = getWorkspaceRoot();
+    if (!cfg.tracesPath || !cfg.claimsPath) {
+      return;
+    }
+    if (!fs.existsSync(cfg.tracesPath) || !fs.existsSync(cfg.claimsPath)) {
+      if (!silent) {
+        vscode.window.showWarningMessage(
+          "AGD: Configured tracesPath or claimsPath was not found on disk."
+        );
+      }
+      return;
+    }
+    try {
+      cachedScorecard = await runAgdGate(cfg, cfg.tracesPath, cfg.claimsPath, root);
+      sidebarProvider.refresh();
+      lensAndHover.refresh();
+    } catch (err: unknown) {
+      const detail = err instanceof Error ? err.message : String(err);
+      outputChannel.appendLine(`[AGD Auto-Gate Error] ${detail}`);
+      if (!silent) {
+        vscode.window.showErrorMessage(`AGD Gate failed: ${detail}`);
+      }
+    }
+  };
+
+  // Auto-hydrate scorecard on startup when tracesPath & claimsPath are pre-configured
+  void evaluateConfiguredGate(true);
+
+  context.subscriptions.push(
+    vscode.workspace.onDidChangeConfiguration((ev) => {
+      if (ev.affectsConfiguration("agd")) {
+        void evaluateConfiguredGate(true);
+      }
+    }),
+    vscode.workspace.onDidSaveTextDocument((doc) => {
+      const cfg = getAgdConfig();
+      const saved = path.normalize(doc.uri.fsPath).toLowerCase();
+      const t = cfg.tracesPath ? path.normalize(cfg.tracesPath).toLowerCase() : "";
+      const c = cfg.claimsPath ? path.normalize(cfg.claimsPath).toLowerCase() : "";
+      if (saved && (saved === t || saved === c)) {
+        void evaluateConfiguredGate(true);
+      }
+    })
   );
 
   // Command 1: AGD: Run Diligence Gate
@@ -187,12 +237,13 @@ export function activate(context: vscode.ExtensionContext): void {
     })
   );
 
-  // Command 4: AGD: Copy MCP Config (Cursor / Claude Code / VS Code)
+  // Command 4: AGD: Copy MCP Config (Antigravity / Cursor / Claude Code / VS Code)
   context.subscriptions.push(
     vscode.commands.registerCommand("agd.copyMcpConfig", async () => {
       const cfg = getAgdConfig();
       const pick = await vscode.window.showQuickPick(
         [
+          { label: "Antigravity IDE (~/.gemini/config/mcp_config.json)", target: "antigravity" as const },
           { label: "Cursor (.cursor/mcp.json)", target: "cursor" as const },
           { label: "Claude Code (.mcp.json)", target: "claude-code" as const },
           { label: "VS Code (.vscode/mcp.json)", target: "vscode" as const },

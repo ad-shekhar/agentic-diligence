@@ -1,9 +1,45 @@
 import { execFile } from "child_process";
+import * as os from "os";
 import * as path from "path";
 import { promisify } from "util";
 import { AgdConfiguration, CachedScorecard, GateEvaluationOutput } from "./types";
 
 const execFileAsync = promisify(execFile);
+
+export function resolveSettingPath(
+  rawPath: string,
+  workspaceRoot?: string,
+  homeDir?: string
+): string {
+  const trimmed = (rawPath || "").trim();
+  if (!trimmed) {
+    return "";
+  }
+
+  // Keep bare command names (e.g. "agd", "agd-mcp") untouched for PATH lookup
+  if (
+    !trimmed.includes("${") &&
+    !trimmed.startsWith("~") &&
+    !trimmed.includes("/") &&
+    !trimmed.includes("\\")
+  ) {
+    return trimmed;
+  }
+
+  let resolved = trimmed;
+  if (workspaceRoot) {
+    resolved = resolved
+      .replace(/\$\{workspaceFolder\}/g, workspaceRoot)
+      .replace(/\$\{workspaceRoot\}/g, workspaceRoot);
+  }
+
+  if (resolved === "~" || resolved.startsWith("~/") || resolved.startsWith("~\\")) {
+    const home = homeDir || os.homedir();
+    resolved = path.join(home, resolved.slice(1));
+  }
+
+  return path.normalize(resolved);
+}
 
 export function createInconclusiveScorecard(): CachedScorecard {
   return {
@@ -152,7 +188,7 @@ export async function runAgdExportSignedBundle(
 
 export function buildMcpClientConfigJson(
   mcpPath: string,
-  target: "cursor" | "claude-code" | "vscode"
+  target: "cursor" | "claude-code" | "vscode" | "antigravity"
 ): string {
   const cmd = mcpPath || "agd-mcp";
   if (target === "vscode") {

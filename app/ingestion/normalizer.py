@@ -316,14 +316,54 @@ def normalize_span_payload(
         is_human = True
         hitl_method = "INFERRED_HEURISTIC_LATENCY"
 
-    # 9. Cost Computation
+    # 9. Normalize semantic span_kind when OTLP span carried raw kind enum/number without semantic override
+    explicit_semantic_kinds = {
+        "agent",
+        "llm",
+        "tool",
+        "evaluation",
+        "human",
+        "chat",
+        "text_completion",
+        "workflow",
+    }
+    raw_kind_norm = span_kind.strip().lower()
+    if raw_kind_norm in explicit_semantic_kinds:
+        span_kind = raw_kind_norm
+    else:
+        name_lower = name.lower()
+        op_lower = str(op_name or "").strip().lower()
+        mcp_method = str(attrs.get("mcp.method", "")).strip().lower()
+        if is_human:
+            span_kind = "human"
+        elif (
+            op_lower in {"execute_tool", "tool_call", "tools/call"}
+            or tool_name is not None
+            or tool_call_id is not None
+            or mcp_method == "tools/call"
+            or ".tool_call" in name_lower
+        ):
+            span_kind = "tool"
+        elif "eval" in name_lower or "judge" in name_lower or "eval" in op_lower:
+            span_kind = "evaluation"
+        elif (
+            req_model is not None
+            or resp_model is not None
+            or has_token_data
+            or op_lower in {"chat", "text_completion", "generate_content", "completion", "embeddings"}
+        ):
+            span_kind = "llm"
+        elif any(k in name_lower or k in op_lower for k in ("orchestrator", "agent", "workflow", "graph")):
+            span_kind = "agent"
+
+    # 10. Cost Computation
     effective_model = req_model or resp_model or "unknown"
     effective_provider = provider_name or "unknown"
     p_tokens = input_tokens if input_tokens is not None else 0
     c_tokens = output_tokens if output_tokens is not None else 0
     cost_usd, cost_status = compute_span_cost(effective_provider, effective_model, p_tokens, c_tokens)
 
-    # 10. Preserve Unmapped Attributes
+    # 11. Preserve Unmapped Attributes
     unmapped = {k: v for k, v in attrs.items() if k not in KNOWN_GENAI_ATTRIBUTES}
 
     return NormalizedSpan(

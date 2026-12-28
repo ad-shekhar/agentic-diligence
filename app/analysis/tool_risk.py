@@ -1,6 +1,6 @@
 from typing import Dict, Any
 from sqlalchemy.orm import Session
-from sqlalchemy import func
+from sqlalchemy import func, or_
 
 from app.db.models import Trace, Span
 
@@ -64,8 +64,15 @@ def analyze_tool_execution_risk(db: Session, company_id: str) -> Dict[str, Any]:
             "tool_inventory": []
         }
         
-    tool_spans = db.query(Span).join(Trace, Span.trace_id == Trace.id)\
-        .filter(Trace.company_id == company_id, Span.span_kind == "tool").all()
+    tool_spans = (
+        db.query(Span)
+        .join(Trace, Span.trace_id == Trace.id)
+        .filter(
+            Trace.company_id == company_id,
+            or_(Span.span_kind == "tool", Span.tool_name.isnot(None)),
+        )
+        .all()
+    )
         
     total_tool_calls = len(tool_spans)
     if total_tool_calls == 0:

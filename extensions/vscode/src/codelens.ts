@@ -1,8 +1,9 @@
 import * as vscode from "vscode";
+import { isLikelyAgentFile } from "./analyzer";
 import { CachedScorecard } from "./types";
 
 const SYMBOL_LINE_PATTERN =
-  /^\s*(?:async\s+def|def|class)\s+([A-Za-z_][A-Za-z0-9_]*)|^\s*@(?:tool|mcp\.\w+)\b|^\s*(?:export\s+)?(?:async\s+)?(?:function|class)\s+([A-Za-z_][A-Za-z0-9_]*)/;
+  /^\s*(?:async\s+def|def|class)\s+([A-Za-z_][A-Za-z0-9_]*)|^\s*@(?:tool|mcp(?:\w*)\.tool)\b|^\s*(?:export\s+)?(?:async\s+)?(?:function|class)\s+([A-Za-z_][A-Za-z0-9_]*)/;
 
 export class AgdScorecardCodeLensAndHover
   implements vscode.CodeLensProvider, vscode.HoverProvider
@@ -29,6 +30,10 @@ export class AgdScorecardCodeLensAndHover
   }
 
   public provideCodeLenses(document: vscode.TextDocument): vscode.CodeLens[] {
+    if (!isLikelyAgentFile(document.getText())) {
+      return [];
+    }
+
     const card = this.getScorecard();
     const lenses: vscode.CodeLens[] = [];
     const title = this.formatSummaryLine(card);
@@ -54,7 +59,7 @@ export class AgdScorecardCodeLensAndHover
     position: vscode.Position
   ): vscode.Hover | undefined {
     const lineText = document.lineAt(position.line).text;
-    if (!SYMBOL_LINE_PATTERN.test(lineText)) {
+    if (!isLikelyAgentFile(document.getText()) || !SYMBOL_LINE_PATTERN.test(lineText)) {
       return undefined;
     }
 

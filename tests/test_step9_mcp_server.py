@@ -10,6 +10,7 @@ Step 9 Verification Suite (`agd-mcp`):
 import asyncio
 import hashlib
 import json
+import os
 
 from click.testing import CliRunner
 import pytest
@@ -190,3 +191,16 @@ claims:
     # 6. Path traversal blocked cleanly
     with pytest.raises(ValueError, match="Path traversal"):
         agd_verify_claims("../../etc/passwd.json", claims_yaml)
+
+
+def test_real_mcp_trace_normalizes_tool_calls_as_observed():
+    """Verifies real OTLP MCP tool_call spans classify as span_kind='tool' and register OBSERVED tool risk."""
+    mcp_fixture = os.path.join(
+        os.path.dirname(__file__), "fixtures", "real_traces", "claude_mcp_real.json"
+    )
+    risk = agd_audit_tool_risk(mcp_fixture)
+    assert risk["analysis_mode"] == "runtime_telemetry"
+    assert risk["epistemic_tag"] == "[OBSERVED]"
+    assert risk["total_tool_calls"] >= 1
+    assert any(item["tool_name"] == "read_file" for item in risk["tool_inventory"])
+

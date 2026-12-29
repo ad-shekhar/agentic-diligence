@@ -1,7 +1,7 @@
 // View Controller: Diligence Projects Catalog (/app/projects)
 
 import { loadCompaniesList } from "../core/api.js";
-import { showToast, updateTargetSwitcher } from "../core/ui.js";
+import { escapeHtml, extractErrorDetail, showToast, updateTargetSwitcher } from "../core/ui.js";
 
 export async function renderProjectsCatalogView(container, navigateTo) {
   container.innerHTML = '<div style="padding: 40px; text-align: center;"><div class="badge badge-info">Loading diligence projects...</div></div>';
@@ -68,19 +68,19 @@ export async function renderProjectsCatalogView(container, navigateTo) {
           <tbody id="catalog-tbody">
             ${projects.length === 0 ? '<tr><td colspan="7" style="text-align: center; color: var(--text-muted); padding: 40px;">No diligence projects found. Click "+ New Evaluation" to begin.</td></tr>' :
               projects.map(p => `
-                <tr data-status="${p.status}" ${p.status === "ACTIVE" ? "" : 'style="display: none;"'}>
+                <tr data-status="${escapeHtml(p.status)}" ${p.status === "ACTIVE" ? "" : 'style="display: none;"'}>
                   <td>
-                    <strong>${p.name}</strong>
-                    <div style="font-size: 0.75rem; color: var(--text-muted);">${p.target_name || ""}</div>
+                    <strong>${escapeHtml(p.name)}</strong>
+                    <div style="font-size: 0.75rem; color: var(--text-muted);">${escapeHtml(p.target_name || "")}</div>
                   </td>
-                  <td style="font-size: 0.85rem;">${p.target_system || "--"}</td>
-                  <td><span class="badge badge-info" style="font-size: 0.75rem;">${p.framework || "OTel GenAI"}</span></td>
+                  <td style="font-size: 0.85rem;">${escapeHtml(p.target_system || "--")}</td>
+                  <td><span class="badge badge-info" style="font-size: 0.75rem;">${escapeHtml(p.framework || "OTel GenAI")}</span></td>
                   <td><span class="badge ${p.trace_count > 0 ? "badge-success" : "badge-warning"} font-mono">${p.trace_count} traces</span></td>
-                  <td><span class="badge ${p.status === "ACTIVE" ? "badge-primary" : "badge-outline"}">${p.status}</span></td>
+                  <td><span class="badge ${p.status === "ACTIVE" ? "badge-primary" : "badge-outline"}">${escapeHtml(p.status)}</span></td>
                   <td style="color: var(--text-muted); font-size: 0.825rem;">${p.created_at ? new Date(p.created_at).toLocaleDateString() : "Recent"}</td>
                   <td style="display: flex; gap: var(--space-2); align-items: center;">
-                    <a href="/app/projects/${p.id}" class="btn btn-sm btn-primary">Open →</a>
-                    <button class="btn btn-sm btn-outline btn-archive-proj" data-id="${p.id}" title="Archive Project" style="padding: var(--space-1) var(--space-2); color: var(--text-muted);">🗑</button>
+                    <a href="/app/projects/${encodeURIComponent(p.id)}" class="btn btn-sm btn-primary">Open →</a>
+                    <button class="btn btn-sm btn-outline btn-archive-proj" data-id="${escapeHtml(p.id)}" title="Archive Project" style="padding: var(--space-1) var(--space-2); color: var(--text-muted);">🗑</button>
                   </td>
                 </tr>
               `).join("")
@@ -122,7 +122,7 @@ export async function renderProjectsCatalogView(container, navigateTo) {
       if (confirm("Are you sure you want to archive this diligence project?")) {
         try {
           const res = await fetch(`/api/v1/projects/${pId}/archive`, { method: "POST" });
-          if (!res.ok) throw new Error("Archival failed");
+          if (!res.ok) throw new Error(await extractErrorDetail(res, "Archival failed"));
           showToast("Project archived successfully", "info");
           await loadCompaniesList(() => updateTargetSwitcher(navigateTo));
           renderProjectsCatalogView(container, navigateTo);

@@ -1,6 +1,6 @@
 // View Controller: Diligence Findings & Risk Register (/app/projects/{id}/findings)
 
-import { showToast } from "../core/ui.js";
+import { escapeHtml, extractErrorDetail, showToast } from "../core/ui.js";
 
 export async function renderFindingsRegisterView(container, compId) {
   let activeSeverity = "ALL";
@@ -59,7 +59,7 @@ export async function renderFindingsRegisterView(container, compId) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ trigger_type: "MANUAL" }),
       });
-      if (!res.ok) throw new Error("Assessment failed");
+      if (!res.ok) throw new Error(await extractErrorDetail(res, "Assessment failed"));
       const data = await res.json();
       showToast(
         `Assessment Complete! Status: ${data.status} (${(data.findings || []).length} findings, verdict: ${data.summary_verdict})`,
@@ -108,16 +108,16 @@ export async function renderFindingsRegisterView(container, compId) {
               <div class="card" style="border-left: 4px solid var(--color-${f.severity === "CRITICAL" ? "danger" : f.severity === "HIGH" ? "warning" : "primary"});">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-2); flex-wrap: wrap; gap: var(--space-2);">
                   <div style="display: flex; align-items: center; gap: var(--space-2);">
-                    <span class="badge ${badgeClass}">${f.severity}</span>
-                    <span class="badge badge-secondary font-mono" style="font-size: 0.725rem;">${f.engine_key}</span>
-                    <h3 style="margin: 0; font-size: 1.05rem;">${f.title}</h3>
+                    <span class="badge ${badgeClass}">${escapeHtml(f.severity)}</span>
+                    <span class="badge badge-secondary font-mono" style="font-size: 0.725rem;">${escapeHtml(f.engine_key)}</span>
+                    <h3 style="margin: 0; font-size: 1.05rem;">${escapeHtml(f.title)}</h3>
                   </div>
                   <span style="font-size: 0.75rem; color: var(--text-muted); font-family: var(--font-mono);">${f.created_at ? new Date(f.created_at).toLocaleDateString() : ""}</span>
                 </div>
-                <p style="margin-bottom: var(--space-3); color: var(--text-primary); font-size: 0.875rem; line-height: 1.5;">${f.description}</p>
+                <p style="margin-bottom: var(--space-3); color: var(--text-primary); font-size: 0.875rem; line-height: 1.5;">${escapeHtml(f.description)}</p>
                 ${f.recommendation ? `
                   <div style="padding: var(--space-3); background: var(--bg-surface-2); border-radius: var(--radius-sm); font-size: 0.8rem; color: var(--text-secondary); border: 1px solid var(--border-default);">
-                    <strong style="color: var(--text-primary);">Remediation Recommendation:</strong> ${f.recommendation}
+                    <strong style="color: var(--text-primary);">Remediation Recommendation:</strong> ${escapeHtml(f.recommendation)}
                   </div>
                 ` : ""}
               </div>

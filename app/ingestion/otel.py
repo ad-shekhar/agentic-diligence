@@ -205,29 +205,6 @@ def process_otlp_payload(
             span_cost = 0.0
             cost_status = CostStatus.MEASURED
             
-            if gen_system or gen_model or prompt_tokens > 0:
-                span_cost, cost_status = compute_span_cost(gen_system or "openai", gen_model or "gpt-4o", prompt_tokens, comp_tokens)
-                if cost_status == CostStatus.UNKNOWN:
-                    has_unpriced = True
-                total_trace_cost += span_cost
-                
-                cost_cat = "evaluation" if ("eval" in span_name or "judge" in span_name or "guardrail" in span_name) else "inference"
-                cost_event = CostEvent(
-                    trace_id=trace_id,
-                    span_id=span_id,
-                    cost_category=cost_cat,
-                    provider_name=gen_system or "unknown_provider",
-                    model_name=gen_model or "unknown_model",
-                    prompt_tokens=prompt_tokens,
-                    completion_tokens=comp_tokens,
-                    cost_usd=span_cost,
-                    cost_status=cost_status
-                )
-                db.add(cost_event)
-            elif span_kind == "tool" or tool_name:
-                # Tool invocation span
-                pass
-                
             span_obj = Span(
                 id=span_id,
                 trace_id=trace_id,
@@ -252,6 +229,31 @@ def process_otlp_payload(
                 attributes_json=attrs
             )
             db.add(span_obj)
+
+            if gen_system or gen_model or prompt_tokens > 0:
+                span_cost, cost_status = compute_span_cost(gen_system or "openai", gen_model or "gpt-4o", prompt_tokens, comp_tokens)
+                span_obj.cost = span_cost
+                span_obj.cost_status = cost_status
+                if cost_status == CostStatus.UNKNOWN:
+                    has_unpriced = True
+                total_trace_cost += span_cost
+                
+                cost_cat = "evaluation" if ("eval" in span_name or "judge" in span_name or "guardrail" in span_name) else "inference"
+                cost_event = CostEvent(
+                    trace_id=trace_id,
+                    span_id=span_id,
+                    cost_category=cost_cat,
+                    provider_name=gen_system or "unknown_provider",
+                    model_name=gen_model or "unknown_model",
+                    prompt_tokens=prompt_tokens,
+                    completion_tokens=comp_tokens,
+                    cost_usd=span_cost,
+                    cost_status=cost_status
+                )
+                db.add(cost_event)
+            elif span_kind == "tool" or tool_name:
+                # Tool invocation span
+                pass
             
         except (TypeError, ValueError, KeyError, AttributeError) as span_err:
             logger.warning("Skipping malformed span in trace %s: %s", trace_id, span_err)

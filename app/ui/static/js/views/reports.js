@@ -1,7 +1,7 @@
 // View Controller: Investment Committee Memo & Reports (/app/projects/{id}/reports)
 
 import { appState } from "../core/state.js";
-import { showToast } from "../core/ui.js";
+import { escapeHtml, extractErrorDetail, showToast } from "../core/ui.js";
 
 export async function renderReportsView(container, compId) {
   const p = appState.currentPackageData || {};
@@ -92,7 +92,7 @@ export async function renderReportsView(container, compId) {
       } else {
         tbody.innerHTML = reports.map(r => `
           <tr>
-            <td><strong>${r.title || "Technical Diligence Report"}</strong></td>
+            <td><strong>${escapeHtml(r.title || "Technical Diligence Report")}</strong></td>
             <td><span class="badge ${r.deal_verdict === "BUY" ? "badge-success" : "badge-warning"}">${r.deal_verdict || "CONDITIONAL"}</span></td>
             <td class="font-mono">${r.risk_score != null ? r.risk_score + " / 100" : "--"}</td>
             <td style="font-size: 0.8rem; color: var(--text-secondary);">${r.created_at ? new Date(r.created_at).toLocaleString() : "--"}</td>
@@ -118,7 +118,7 @@ export async function renderReportsView(container, compId) {
       showToast("Compiling board-ready PDF, CycloneDX AIBOM, and verifiable signed bundle...", "info");
       try {
         const res = await fetch(`/api/v1/projects/${compId}/reports`, { method: "POST" });
-        if (!res.ok) throw new Error("Compilation failed");
+        if (!res.ok) throw new Error(await extractErrorDetail(res, "Compilation failed"));
         const rep = await res.json();
         showToast(`Report compiled successfully! ID: ${rep.report_id.substring(0, 8)}...`, "success");
         await loadReportsHistory();

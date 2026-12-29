@@ -83,6 +83,11 @@ def create_project(
     if not tenant_id:
         tenant = get_default_tenant(db)
         tenant_id = tenant.id
+    else:
+        existing_tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+        if not existing_tenant:
+            db.add(Tenant(id=tenant_id, name=f"Workspace Tenant ({tenant_id})"))
+            db.flush()
 
     # Create target Company entity
     company = Company(

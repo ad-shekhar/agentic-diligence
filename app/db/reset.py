@@ -106,12 +106,15 @@ def seed_demo_if_empty(db: Optional[Session] = None, sample_size: int = 80) -> D
         }
     except IntegrityError as exc:
         session.rollback()
-        logger.info("Concurrent seed skipped cleanly: %s", exc)
-        return {
-            "status": "SKIPPED_CONCURRENT",
-            "seeded_count": 0,
-            "projects": [],
-        }
+        if session.query(Company).count() > 0:
+            logger.info("Concurrent seed skipped cleanly: %s", exc)
+            return {
+                "status": "SKIPPED_CONCURRENT",
+                "seeded_count": 0,
+                "projects": [],
+            }
+        logger.error("Demo seeding failed with IntegrityError on empty database: %s", exc)
+        raise
     finally:
         if owns_session:
             session.close()

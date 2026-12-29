@@ -1,7 +1,7 @@
 // View Controller: New Evaluation Wizard (/app/projects/new)
 
 import { loadCompaniesList } from "../core/api.js";
-import { showToast, updateTargetSwitcher } from "../core/ui.js";
+import { extractErrorDetail, showToast, updateTargetSwitcher } from "../core/ui.js";
 
 export function renderNewProjectView(container, navigateTo) {
   container.innerHTML = `
@@ -121,7 +121,7 @@ export function renderNewProjectView(container, navigateTo) {
         const sc = container.querySelector("#wiz-select-scenario").value;
         const size = container.querySelector("#wiz-sample-size").value || 100;
         const res = await fetch(`/api/v1/scenarios/${sc}/run?sample_size=${size}`);
-        if (!res.ok) throw new Error("Benchmark scenario run failed with status " + res.status);
+        if (!res.ok) throw new Error(await extractErrorDetail(res, "Benchmark scenario run failed with status " + res.status));
         const data = await res.json();
         showToast("Benchmark evaluation successfully compiled!", "success");
         await loadCompaniesList(() => updateTargetSwitcher(navigateTo));

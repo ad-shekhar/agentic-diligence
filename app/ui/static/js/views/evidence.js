@@ -1,6 +1,7 @@
 // View Controller: Proof & Evidence Graph (/app/projects/{id}/evidence)
 
 import { appState } from "../core/state.js";
+import { escapeHtml } from "../core/ui.js";
 
 export async function renderEvidenceView(container, compId) {
   const p = appState.currentPackageData || {};
@@ -84,12 +85,12 @@ export async function renderEvidenceView(container, compId) {
             ${records.length === 0 ? '<tr><td colspan="6" style="text-align: center; padding: 40px; color: var(--text-muted);">No evidence records anchored. Ingest traces to run verification engines.</td></tr>' :
               records.map(r => `
                 <tr>
-                  <td class="font-mono"><strong>${r.record_id}</strong></td>
-                  <td><span class="badge badge-info">${r.claim_category}</span></td>
-                  <td><strong>${r.observed_value}</strong></td>
-                  <td><span class="badge badge-success">${r.epistemic_trust_level}</span></td>
+                  <td class="font-mono"><strong>${escapeHtml(r.record_id)}</strong></td>
+                  <td><span class="badge badge-info">${escapeHtml(r.claim_category)}</span></td>
+                  <td><strong>${escapeHtml(r.observed_value)}</strong></td>
+                  <td><span class="badge badge-success">${escapeHtml(r.epistemic_trust_level)}</span></td>
                   <td class="font-mono">n=${r.sample_size}</td>
-                  <td class="font-mono" style="font-size: 0.725rem; color: var(--text-muted);">${(r.raw_payload_hash || "").substring(0, 20)}...</td>
+                  <td class="font-mono" style="font-size: 0.725rem; color: var(--text-muted);">${escapeHtml((r.raw_payload_hash || "").substring(0, 20))}...</td>
                 </tr>
               `).join("")
             }
@@ -128,8 +129,8 @@ export async function renderEvidenceView(container, compId) {
         } else {
           tbody.innerHTML = jobs.map(j => {
             let statusBadge = `<span class="badge badge-success">${j.status}</span>`;
-            if (j.status === "FAILED") statusBadge = `<span class="badge badge-danger">${j.status}</span>`;
-            else if (j.status === "DUPLICATE") statusBadge = `<span class="badge badge-warning" title="${j.error_message || ""}">DUPLICATE</span>`;
+            if (j.status === "FAILED") statusBadge = `<span class="badge badge-danger">${escapeHtml(j.status)}</span>`;
+            else if (j.status === "DUPLICATE") statusBadge = `<span class="badge badge-warning" title="${escapeHtml(j.error_message || "")}">DUPLICATE</span>`;
 
             const sizeKb = j.file_size_bytes ? (j.file_size_bytes / 1024).toFixed(1) + " KB" : "--";
             const dateStr = j.created_at ? new Date(j.created_at).toLocaleString() : "--";
@@ -137,9 +138,9 @@ export async function renderEvidenceView(container, compId) {
 
             return `
               <tr>
-                <td><strong>${j.filename || "payload.json"}</strong></td>
+                <td><strong>${escapeHtml(j.filename || "payload.json")}</strong></td>
                 <td class="font-mono" style="font-size: 0.8rem;">${sizeKb}</td>
-                <td class="font-mono" style="font-size: 0.75rem; color: var(--text-muted);" title="${j.payload_hash || ""}">${hashShort}</td>
+                <td class="font-mono" style="font-size: 0.75rem; color: var(--text-muted);" title="${escapeHtml(j.payload_hash || "")}">${escapeHtml(hashShort)}</td>
                 <td>${statusBadge}</td>
                 <td class="font-mono">${j.spans_count || 0}</td>
                 <td style="font-size: 0.8rem; color: var(--text-secondary);">${dateStr}</td>

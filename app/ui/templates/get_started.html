@@ -127,7 +127,10 @@
         const scenario = document.getElementById("select-preset").value;
         try {
           const res = await fetch(`/api/v1/scenarios/${scenario}/run?sample_size=100`);
-          if (!res.ok) throw new Error("Failed to execute benchmark scenario");
+          if (!res.ok) {
+            const errBody = await res.json().catch(() => ({}));
+            throw new Error(errBody.detail || "Failed to execute benchmark scenario");
+          }
           const data = await res.json();
           const companyId = data.company?.id;
           window.location.href = `/app/projects/${companyId}`;

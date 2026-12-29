@@ -3,13 +3,31 @@
 import { loadCompaniesList } from "./api.js";
 import { appState } from "./state.js";
 
+export function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+export async function extractErrorDetail(res, fallback) {
+  try {
+    const body = await res.json();
+    return body?.detail || body?.error || fallback;
+  } catch (_err) {
+    return fallback;
+  }
+}
+
 export function showToast(message, type = "info") {
   const container = document.getElementById("toast-container");
   if (!container) return;
   const toast = document.createElement("div");
   toast.className = `toast toast-${type}`;
   const icon = type === "success" ? "✓" : type === "error" || type === "danger" ? "✕" : "ℹ";
-  toast.innerHTML = `<span>${icon}</span> <span>${message}</span>`;
+  toast.innerHTML = `<span>${icon}</span> <span>${escapeHtml(message)}</span>`;
   container.appendChild(toast);
   setTimeout(() => {
     toast.style.opacity = "0";

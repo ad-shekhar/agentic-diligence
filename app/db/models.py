@@ -226,6 +226,9 @@ class HumanIntervention(Base):
     details = Column(Text, nullable=True)
     created_at = Column(DateTime, default=utc_now)
 
+    trace = relationship("Trace")
+    span = relationship("Span", backref="human_interventions")
+
 class CostEvent(Base):
     __tablename__ = "cost_events"
     
@@ -242,6 +245,7 @@ class CostEvent(Base):
     created_at = Column(DateTime, default=utc_now)
     
     trace = relationship("Trace", back_populates="cost_events")
+    span = relationship("Span", backref="cost_events")
 
 class Claim(Base):
     __tablename__ = "claims"

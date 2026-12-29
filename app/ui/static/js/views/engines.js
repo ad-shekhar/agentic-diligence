@@ -1,7 +1,7 @@
 // View Controllers: Analytical Engines (Claims, Autonomy, Economics, Dependencies, AIBOM, Security, Defensibility, Stress, Comparison)
 
 import { appState } from "../core/state.js";
-import { showToast } from "../core/ui.js";
+import { escapeHtml, extractErrorDetail, showToast } from "../core/ui.js";
 
 export async function renderClaimsView(container, compId) {
   let matrix = null;
@@ -262,9 +262,12 @@ export function renderAIBOMView(container, compId) {
         <h1 style="font-size: 1.75rem; margin-bottom: var(--space-1);">AI Bill of Materials (AIBOM)</h1>
         <p style="margin: 0; color: var(--text-secondary);">Itemized software supply chain inventory exported to official OWASP CycloneDX 1.6.</p>
       </div>
-      <div style="display: flex; gap: var(--space-3);">
+      <div style="display: flex; gap: var(--space-3); flex-wrap: wrap;">
         <a href="/api/v1/companies/${compId}/aibom/cyclonedx?spec_version=1.6" target="_blank" class="btn btn-outline btn-sm">
           <span>↓</span> Download CycloneDX 1.6 JSON
+        </a>
+        <a href="/api/v1/projects/${compId}/aibom/spdx" target="_blank" class="btn btn-outline btn-sm">
+          <span>↓</span> Download SPDX 3.0.1 JSON-LD
         </a>
       </div>
     </div>
@@ -438,6 +441,13 @@ export function renderStressTestView(container, _compId) {
 }
 
 export function renderComparisonView(container, compId) {
+  const peerTargets = (appState.companiesList || []).filter(
+    c => c.id !== compId && c.id !== appState.currentPackageData?.company?.id
+  );
+  const peerOptionsHtml = peerTargets
+    .map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)} (${c.trace_count || 0} traces)</option>`)
+    .join("");
+
   container.innerHTML = `
     <div style="margin-bottom: var(--space-6);">
       <h1 style="font-size: 1.75rem; margin-bottom: var(--space-1);">Head-to-Head Diligence Comparison</h1>
@@ -445,14 +455,15 @@ export function renderComparisonView(container, compId) {
     </div>
 
     <div class="panel-card" style="margin-bottom: var(--space-6);">
-      <div style="display: flex; gap: var(--space-4); align-items: flex-end; margin-bottom: var(--space-4);">
+      <div style="display: flex; gap: var(--space-4); align-items: flex-end; margin-bottom: var(--space-4); flex-wrap: wrap;">
         <div class="form-group" style="flex: 1; margin: 0;">
           <label class="form-label">Target A (Current):</label>
-          <input type="text" class="form-control" value="${appState.currentPackageData?.company?.name || compId}" disabled>
+          <input type="text" class="form-control" value="${escapeHtml(appState.currentPackageData?.company?.name || compId)}" disabled>
         </div>
         <div class="form-group" style="flex: 1; margin: 0;">
           <label class="form-label" for="select-comp-b">Compare Against Target B:</label>
           <select id="select-comp-b" class="form-control">
+            ${peerOptionsHtml}
             <option value="scenario_b">Company B (Verified High Automation 96% AI)</option>
             <option value="scenario_c">Company C (Falsified Pitch Claims, 80% Human)</option>
             <option value="scenario_f">Company F (98% Single-Provider Lock-in)</option>
@@ -477,24 +488,24 @@ export function renderComparisonView(container, compId) {
     btn.disabled = true;
 
     try {
-      const res = await fetch(`/api/v1/comparison?target_a=${compId}&target_b=${targetB}`);
-      if (!res.ok) throw new Error("Comparison calculation failed");
+      const res = await fetch(`/api/v1/comparison?target_a=${encodeURIComponent(compId)}&target_b=${encodeURIComponent(targetB)}`);
+      if (!res.ok) throw new Error(await extractErrorDetail(res, "Comparison calculation failed"));
       const data = await res.json();
 
       const resContainer = container.querySelector("#compare-results-container");
       resContainer.innerHTML = `
         <div style="margin-top: var(--space-4);">
-          <h3 style="margin-bottom: var(--space-3);">${data.comparison_title || "Target Comparison Matrix"}</h3>
+          <h3 style="margin-bottom: var(--space-3);">${escapeHtml(data.comparison_title || "Target Comparison Matrix")}</h3>
           <div class="table-container">
             <table class="data-table">
               <thead><tr><th>Dimension</th><th>Target A</th><th>Target B</th><th>Advantage</th></tr></thead>
               <tbody>
                 ${(data.matrix || []).map(row => `
                   <tr>
-                    <td><strong>${row.dimension}</strong></td>
-                    <td class="font-mono">${row.target_a_value}</td>
-                    <td class="font-mono">${row.target_b_value}</td>
-                    <td><span class="badge badge-success">${row.advantage}</span></td>
+                    <td><strong>${escapeHtml(row.dimension)}</strong></td>
+                    <td class="font-mono">${escapeHtml(row.target_a_value)}</td>
+                    <td class="font-mono">${escapeHtml(row.target_b_value)}</td>
+                    <td><span class="badge badge-success">${escapeHtml(row.advantage)}</span></td>
                   </tr>
                 `).join("")}
               </tbody>

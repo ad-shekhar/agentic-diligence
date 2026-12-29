@@ -6,7 +6,7 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from app.analysis.comparison import compare_diligence_targets
+from app.analysis.comparison import compare_diligence_targets, get_or_build_report
 from app.api.v1.shared import resolve_scoped_company_id, resolve_scoped_project
 from app.assessment.orchestrator import (
     AssessmentOrchestrator,
@@ -14,7 +14,9 @@ from app.assessment.orchestrator import (
     list_project_assessments,
     list_project_findings,
 )
-from app.db.models import Assessment
+from app.config import settings
+from app.db.models import Assessment, Company
+from app.db.reset import DEMO_SCENARIOS
 from app.db.session import get_db
 from app.ingestion.synthetic import generate_synthetic_scenario
 from app.reporting.builder import build_due_diligence_report
@@ -110,17 +112,53 @@ def list_project_findings_route(
     return list_project_findings(db, project.id, severity=severity, engine_key=engine_key)
 
 
+_SCENARIO_NAME_MAP = {sc: name for sc, name, _ in DEMO_SCENARIOS}
+
+
+def _find_existing_scenario_company(db: Session, scenario_name: str, org_id: str) -> Optional[Company]:
+    sc = scenario_name.strip().lower()
+    candidates = [f"AcmeAI Target ({sc.upper()})"]
+    if sc in _SCENARIO_NAME_MAP:
+        candidates.append(_SCENARIO_NAME_MAP[sc])
+    return (
+        db.query(Company)
+        .filter(Company.org_id == org_id, Company.name.in_(candidates))
+        .order_by(Company.created_at.desc())
+        .first()
+    )
+
+
 @router.get("/scenarios/{scenario_name}/run")
 def run_benchmark_scenario(
     scenario_name: str = "scenario_a",
     sample_size: int = 500,
-    _ctx: AuthenticatedContext = Depends(require_roles(Role.ADMIN, Role.AUDITOR)),
+    ctx: AuthenticatedContext = Depends(require_roles(Role.ADMIN, Role.AUDITOR, Role.VIEWER)),
     db: Session = Depends(get_db),
 ):
-    """Runs benchmark scenario and generates standardized diligence package immediately."""
+    """Returns a pre-seeded benchmark scenario in read-only demo mode or runs it on demand."""
+    sc = scenario_name.lower()
+    existing = _find_existing_scenario_company(db, sc, ctx.org_id)
+    if existing is not None and settings.PUBLIC_DEMO_READONLY:
+        return get_or_build_report(db, existing.id)
+
+    if settings.PUBLIC_DEMO_READONLY and not ctx.is_authenticated:
+        raise HTTPException(
+            status_code=403,
+            detail=(
+                f"Benchmark '{scenario_name}' is not pre-seeded in public demo read-only mode. "
+                "Select one of the pre-seeded AcmeAI targets or authenticate with an Admin/Auditor key."
+            ),
+        )
+
+    if not ctx.has_role(Role.ADMIN, Role.AUDITOR):
+        raise HTTPException(
+            status_code=403,
+            detail=f"Forbidden: Role '{ctx.role}' cannot generate new synthetic scenarios.",
+        )
+
     try:
         synth_res = generate_synthetic_scenario(
-            db, scenario_name=scenario_name.lower(), sample_size=sample_size, seed=42
+            db, scenario_name=sc, sample_size=sample_size, seed=42
         )
         company_id = synth_res["company_id"]
         return build_due_diligence_report(db, company_id)
@@ -137,7 +175,7 @@ def compare_companies_endpoint(
     ctx: AuthenticatedContext = Depends(require_roles(Role.ADMIN, Role.AUDITOR, Role.VIEWER)),
     db: Session = Depends(get_db),
 ):
-    """Generates side-by-side comparative technical diligence matrix between two targets."""
+    """Generates side-by-side comparative technical diligence matrix between two targets or scenario presets."""
     try:
         id_a = company_a_id or target_a
         id_b = company_b_id or target_b
@@ -146,8 +184,27 @@ def compare_companies_endpoint(
                 status_code=400,
                 detail="Both targets are required for comparison (e.g. target_a and target_b or company_a_id and company_b_id).",
             )
-        resolved_a = resolve_scoped_company_id(db, id_a, ctx)
-        resolved_b = resolve_scoped_company_id(db, id_b, ctx)
+
+        def _resolve_or_scenario(raw_id: str) -> str:
+            scoped = resolve_scoped_company_id(db, raw_id, ctx)
+            exists = db.query(Company.id).filter(Company.id == scoped).first()
+            if exists:
+                return scoped
+            if raw_id.lower().startswith("scenario_"):
+                seeded = _find_existing_scenario_company(db, raw_id, ctx.org_id)
+                if seeded:
+                    return seeded.id
+                if settings.PUBLIC_DEMO_READONLY and not ctx.is_authenticated:
+                    raise HTTPException(
+                        status_code=403,
+                        detail=f"Benchmark '{raw_id}' is not pre-seeded in public read-only mode; compare against a seeded workspace project instead.",
+                    )
+                synth = generate_synthetic_scenario(db, scenario_name=raw_id.lower(), sample_size=100, seed=42)
+                return str(synth["company_id"])
+            raise HTTPException(status_code=404, detail=f"Target '{raw_id}' not found.")
+
+        resolved_a = _resolve_or_scenario(id_a)
+        resolved_b = _resolve_or_scenario(id_b)
         return compare_diligence_targets(db, resolved_a, resolved_b)
     except HTTPException:
         raise

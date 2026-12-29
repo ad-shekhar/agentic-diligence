@@ -2,7 +2,7 @@
 
 import { ensureProjectLoaded, loadCompaniesList } from "../core/api.js";
 import { appState } from "../core/state.js";
-import { showToast, updateTargetSwitcher } from "../core/ui.js";
+import { escapeHtml, extractErrorDetail, showToast, updateTargetSwitcher } from "../core/ui.js";
 
 export function renderOverviewView(container, navigateTo) {
   const companiesList = appState.companiesList;
@@ -67,11 +67,11 @@ export function renderOverviewView(container, navigateTo) {
               ${companiesList.length === 0 ? '<tr><td colspan="5" style="text-align: center; color: var(--text-muted); padding: 30px;">No evaluations created yet. Launch one below!</td></tr>' :
                 companiesList.slice(0, 5).map(c => `
                   <tr>
-                    <td><strong>${c.name}</strong></td>
+                    <td><strong>${escapeHtml(c.name)}</strong></td>
                     <td><span class="badge badge-info font-mono">${c.trace_count} traces</span></td>
                     <td style="color: var(--text-muted);">${c.created_at ? new Date(c.created_at).toLocaleDateString() : "Recent"}</td>
-                    <td><span class="badge ${c.status === "COMPLETED" ? "badge-success" : "badge-warning"}">${c.status}</span></td>
-                    <td><a href="/app/projects/${c.id}" class="btn btn-sm btn-outline">Open Audit →</a></td>
+                    <td><span class="badge ${c.status === "COMPLETED" ? "badge-success" : "badge-warning"}">${escapeHtml(c.status)}</span></td>
+                    <td><a href="/app/projects/${encodeURIComponent(c.id)}" class="btn btn-sm btn-outline">Open Audit →</a></td>
                   </tr>
                 `).join("")
               }
@@ -110,16 +110,19 @@ export function renderOverviewView(container, navigateTo) {
   container.querySelectorAll(".btn-quick-scenario").forEach(btn => {
     btn.addEventListener("click", async () => {
       const scenario = btn.getAttribute("data-scenario");
+      const origHtml = btn.innerHTML;
       btn.innerText = "Running benchmark...";
       btn.disabled = true;
       try {
         const res = await fetch(`/api/v1/scenarios/${scenario}/run?sample_size=100`);
+        if (!res.ok) throw new Error(await extractErrorDetail(res, `HTTP ${res.status}`));
         const data = await res.json();
-        showToast(`Audit for ${data.company?.name} completed!`, "success");
+        showToast(`Audit for ${data.company?.name || scenario} loaded!`, "success");
         await loadCompaniesList(() => updateTargetSwitcher(navigateTo));
         navigateTo(`/app/projects/${data.company?.id}`);
       } catch (err) {
         showToast("Error running benchmark: " + err.message, "error");
+        btn.innerHTML = origHtml;
         btn.disabled = false;
       }
     });
@@ -150,7 +153,7 @@ export function renderProjectOverviewView(container, compId) {
     <div style="margin-bottom: var(--space-6); display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: var(--space-4);">
       <div>
         <div style="display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-1);">
-          <h1 style="font-size: 1.75rem; margin: 0;">${comp.name}</h1>
+          <h1 style="font-size: 1.75rem; margin: 0;">${escapeHtml(comp.name)}</h1>
           <span class="badge badge-success font-mono">${intv.total_traces || 0} Traces Audited</span>
         </div>
         <p style="margin: 0; color: var(--text-secondary);">Observation Window: ${p.observation_window || "Last 30 Days"} | Rate Card: ${p.report_metadata?.pricing_version || "v2026_09"}</p>
